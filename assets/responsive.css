@@ -1,0 +1,620 @@
+@media (min-width: 1650px) {
+  .main-content {
+    padding-right: 56px;
+    padding-left: 56px;
+  }
+  .calendar-grid {
+    grid-auto-rows: 124px;
+  }
+  .day-cell {
+    padding: 11px 11px 7px;
+    gap: 5px;
+  }
+  .day-pill {
+    font-size: 10px;
+    height: 19px;
+    line-height: 19px;
+  }
+  .day-more {
+    font-size: 9px;
+  }
+  .day-net {
+    font-size: 11px;
+  }
+}
+@media (max-width: 1250px) {
+  .app-shell {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+  .sidebar {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+  .main-content {
+    padding-left: 26px;
+    padding-right: 26px;
+  }
+  .calendar-legend {
+    gap: 10px;
+  }
+  .lunar-indicator {
+    display: none !important;
+  }
+  .summary-item {
+    padding: 0 19px;
+    gap: 11px;
+  }
+  .metric-period {
+    display: none;
+  }
+  .summary-item strong {
+    font-size: 20px;
+  }
+  .balance-decoration {
+    display: none;
+  }
+  .analytics-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .spending-content {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .donut-wrap {
+    max-width: 100%;
+    width: 178px;
+  }
+  .category-breakdown {
+    width: 100%;
+  }
+  .cashflow-chart {
+    height: 230px;
+  }
+  .insight-panel {
+    padding: 20px;
+    gap: 14px;
+  }
+  .insight-icon {
+    width: 38px;
+    height: 38px;
+  }
+  .period-selects select {
+    font-size: 17px;
+  }
+  .date-navigation {
+    gap: 8px;
+  }
+  .calendar-grid {
+    grid-auto-rows: 113px;
+  }
+}
+@media (max-width: 950px) {
+  .app-shell {
+    display: block;
+  }
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 17px 24px 0;
+    gap: 17px 10px;
+  }
+  .brand {
+    font-size: 30px;
+    margin: 0;
+    gap: 9px;
+  }
+  .brand-mark {
+    transform: scale(0.83);
+    transform-origin: left center;
+    width: 29px;
+  }
+  .brand-caption,
+  .today-note,
+  .private-note {
+    display: none;
+  }
+  .main-nav {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: flex;
+    gap: 20px;
+  }
+  .nav-button {
+    padding: 12px 2px;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    font-size: 12px;
+  }
+  .nav-button.active {
+    background: none;
+    border-bottom-color: var(--olive);
+  }
+  .nav-button .icon {
+    width: 17px;
+    height: 17px;
+  }
+  .nav-count {
+    background: var(--olive-soft);
+  }
+  .sidebar-bottom {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
+  }
+  .sidebar-tools {
+    display: flex;
+    padding: 0;
+    gap: 6px;
+  }
+  .utility-button {
+    padding: 8px;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .utility-button span {
+    display: none;
+  }
+  .main-content {
+    max-width: 1000px;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .topbar {
+    height: 52px;
+  }
+  .page-header {
+    margin-top: 24px;
+    margin-bottom: 23px;
+  }
+  h1 {
+    font-size: 29px;
+  }
+  .summary-strip {
+    margin-bottom: 25px;
+  }
+  .calendar-legend {
+    display: flex;
+  }
+  .lunar-indicator {
+    display: flex !important;
+  }
+  .analytics-grid {
+    grid-template-columns: 1.2fr 1fr;
+  }
+  .spending-content {
+    flex-direction: column;
+  }
+  .cashflow-chart {
+    height: 215px;
+  }
+  .panel {
+    padding: 21px;
+  }
+  .sidebar .utility-button {
+    color: var(--text);
+  }
+}
+@media (max-width: 650px) {
+  .sidebar {
+    padding: 14px 16px 0;
+    gap: 12px;
+  }
+  .brand {
+    font-size: 28px;
+  }
+  .sidebar-tools {
+    gap: 1px;
+  }
+  .utility-button {
+    padding: 7px;
+    min-width: 31px;
+  }
+  .utility-button .icon {
+    width: 17px;
+    height: 17px;
+  }
+  .main-nav {
+    gap: 23px;
+  }
+  .nav-button {
+    font-size: 11px;
+    gap: 8px;
+    padding: 10px 0;
+  }
+  .main-content {
+    padding: 0 15px 18px;
+  }
+  .topbar {
+    height: 43px;
+    font-size: 9px;
+  }
+  .save-state {
+    font-size: 8px;
+    gap: 5px;
+  }
+  .workspace-label {
+    gap: 7px;
+  }
+  .page-header {
+    margin: 23px 0 21px;
+    gap: 8px;
+  }
+  .page-subtitle {
+    font-size: 9px;
+    margin-bottom: 5px;
+  }
+  h1 {
+    font-size: 27px;
+    letter-spacing: -1px;
+  }
+  .page-header .button {
+    font-size: 10px;
+    padding: 9px 11px;
+    min-height: 36px;
+  }
+  .summary-strip {
+    padding: 17px 0;
+    border-radius: 11px;
+    margin-bottom: 23px;
+  }
+  .summary-item {
+    padding: 0 12px;
+    gap: 6px;
+    align-items: flex-start;
+  }
+  .metric-icon {
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+    margin-top: 2px;
+  }
+  .metric-icon .icon {
+    width: 14px;
+    height: 14px;
+  }
+  .metric-label {
+    font-size: 8px;
+  }
+  .summary-item strong {
+    font-size: 15px;
+    letter-spacing: -0.5px;
+    margin-top: 4px;
+  }
+  .period-toolbar {
+    align-items: center;
+    margin-bottom: 12px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .period-selects select {
+    font-size: 16px;
+    max-width: 120px;
+    padding-right: 17px;
+    min-height: 32px;
+  }
+  .period-selects select + label + select {
+    max-width: 80px;
+  }
+  .date-navigation {
+    gap: 6px;
+    flex: 1;
+  }
+  .month-arrows {
+    margin-left: auto;
+  }
+  .month-arrows .icon-button {
+    width: 27px;
+    height: 29px;
+    padding: 4px;
+  }
+  .today-button {
+    padding: 4px 9px;
+    min-height: 29px;
+    font-size: 9px;
+  }
+  .calendar-legend {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 13px;
+    font-size: 8px;
+    margin: 5px 0 0;
+  }
+  .lunar-indicator {
+    margin-left: auto;
+    border: 0;
+    padding: 0;
+  }
+  .weekdays {
+    height: 36px;
+    font-size: 8px;
+  }
+  .calendar-grid {
+    grid-auto-rows: 101px;
+  }
+  .day-cell {
+    padding: 6px 3px 3px;
+    gap: 4px;
+  }
+  .date-row {
+    height: 21px;
+    align-items: center;
+  }
+  .solar-day {
+    width: 21px;
+    height: 21px;
+    font-size: 10px;
+  }
+  .lunar-day {
+    font-size: 7px;
+    letter-spacing: -0.2px;
+  }
+  .day-net {
+    font-size: 8px;
+    padding-left: 2px;
+    min-height: 10px;
+    line-height: 12px;
+  }
+  .day-pill {
+    height: 15px;
+    line-height: 15px;
+    font-size: 7px;
+    padding: 0 3px;
+    gap: 2px;
+  }
+  .day-pill:before {
+    width: 3px;
+    height: 3px;
+  }
+  .day-items {
+    gap: 3px;
+  }
+  .day-more {
+    font-size: 7px;
+    line-height: 10px;
+    padding-left: 2px;
+  }
+  .calendar-caption {
+    padding: 10px 11px;
+    font-size: 8px;
+    gap: 6px;
+  }
+  .calendar-caption > span:last-child {
+    display: none;
+  }
+  .calendar-caption .icon {
+    width: 11px;
+    height: 11px;
+  }
+  .calendar-panel {
+    border-radius: 10px;
+  }
+  .below-calendar {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    margin-top: 23px;
+  }
+  .section-heading {
+    margin-bottom: 12px;
+  }
+  .section-heading h2 {
+    font-size: 13px;
+  }
+  .upcoming-list-item {
+    padding: 10px 0;
+  }
+  .upcoming-list-item > div strong {
+    font-size: 11px;
+  }
+  .insight-panel {
+    padding: 20px;
+    gap: 16px;
+  }
+  .insight-icon {
+    width: 43px;
+    height: 43px;
+  }
+  .insight-panel p {
+    max-width: 100%;
+  }
+  .page-footer {
+    font-size: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 22px;
+    padding-top: 15px;
+  }
+  .page-footer .text-button {
+    font-size: 8px;
+  }
+  .segmented {
+    margin-top: 5px;
+    width: 100%;
+    justify-content: center;
+  }
+  .segmented button {
+    flex: 1;
+  }
+  .analytics-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin-bottom: 15px;
+  }
+  .panel {
+    padding: 20px 17px;
+    border-radius: 11px;
+  }
+  .spending-content {
+    flex-direction: row;
+    min-height: 200px;
+    gap: 17px;
+  }
+  .donut-wrap {
+    width: 155px;
+    max-width: 46%;
+  }
+  .donut-label {
+    padding: 15px;
+  }
+  .donut-label strong {
+    font-size: 13px;
+  }
+  .category-row {
+    font-size: 9px;
+    gap: 5px;
+    padding: 6px 0;
+  }
+  .category-row strong {
+    font-size: 9px;
+  }
+  .category-row small {
+    font-size: 8px;
+  }
+  .cashflow-chart {
+    height: 175px;
+  }
+  .transaction-filters {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .search-field {
+    flex-basis: 100%;
+  }
+  .transaction-filters select {
+    width: calc(50% - 4px);
+    max-width: none;
+    min-height: 37px;
+    font-size: 10px;
+  }
+  .transaction-row {
+    gap: 9px;
+    padding: 13px 0;
+    flex-wrap: wrap;
+  }
+  .transaction-description {
+    min-width: 60px;
+  }
+  .transaction-amount {
+    font-size: 11px;
+  }
+  .row-actions .icon-button {
+    width: 27px;
+    height: 30px;
+  }
+  .transaction-row .category-icon {
+    width: 32px;
+    height: 32px;
+  }
+  .transaction-description strong {
+    font-size: 10px;
+  }
+  .transaction-description p {
+    font-size: 8px;
+  }
+  .drawer-header {
+    padding: 22px 22px 18px;
+  }
+  .drawer-body {
+    padding-left: 22px;
+    padding-right: 22px;
+  }
+  .day-dialog {
+    border-radius: 14px 0 0 14px;
+  }
+  .center-dialog {
+    padding: 23px;
+  }
+  .center-dialog h2 {
+    font-size: 21px;
+  }
+  .warning-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+  }
+  .toast {
+    font-size: 11px;
+    bottom: 18px;
+  }
+  .transactions-panel > .section-heading {
+    align-items: flex-start;
+  }
+  .transactions-panel > .section-heading .button {
+    font-size: 9px;
+  }
+}
+@media (max-width: 380px) {
+  .summary-item {
+    padding: 0 9px;
+  }
+  .summary-item .metric-icon {
+    display: none;
+  }
+  .summary-item strong {
+    font-size: 15px;
+  }
+  .spending-content {
+    flex-direction: column;
+  }
+  .donut-wrap {
+    max-width: 100%;
+    width: 180px;
+  }
+  .workspace-label {
+    font-size: 8px;
+  }
+  .save-state {
+    font-size: 7px;
+  }
+  .period-selects select {
+    font-size: 14px;
+  }
+  .period-selects select + label + select {
+    max-width: 74px;
+  }
+  .solar-day {
+    width: 19px;
+    height: 19px;
+  }
+  .lunar-day {
+    font-size: 6px;
+  }
+  .day-pill {
+    font-size: 6px;
+  }
+  .day-more {
+    font-size: 6px;
+  }
+  .transaction-row .row-actions {
+    margin-left: auto;
+  }
+  .entry-list .transaction-amount {
+    font-size: 10px;
+  }
+}
+.metric-compact {
+  display: none;
+}
+@media (max-width: 650px) {
+  .metric-full {
+    display: none;
+  }
+  .metric-compact {
+    display: inline;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
