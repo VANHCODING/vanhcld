@@ -395,7 +395,7 @@
     border-radius: 10px;
   }
   .below-calendar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 22px;
     margin-top: 23px;
   }
@@ -607,6 +607,23 @@
   }
   .metric-compact {
     display: inline;
+  }
+}
+@media (max-width: 950px) and (pointer: coarse) {
+  .day-dialog input:not([type='radio']),
+  .day-dialog select,
+  .day-dialog textarea,
+  .transaction-filters input,
+  .transaction-filters select {
+    font-size: 16px;
+  }
+  .row-actions .icon-button {
+    width: 40px;
+    height: 44px;
+  }
+  .drawer-tabs button,
+  .day-dialog .button {
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

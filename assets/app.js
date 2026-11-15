@@ -26,7 +26,15 @@
   let moneyBaseline = '';
   let importData = null;
   let importToken = 0;
-  let visibleTransactions = 20;
+  let importBusy = false;
+  let transactionOffset = 0;
+  const DAY_PAGE_SIZE = 20;
+  const dayOffsets = { events: 0, money: 0 };
+  const dateFormatters = new Map();
+  const titleCollator = new Intl.Collator('vi');
+  let indexedData = null;
+  let eventIndex = new Map();
+  let transactionIndex = new Map();
   let toastTimer;
 
   function element(tag, className, text) {
@@ -80,19 +88,42 @@
   }
   function dateLabel(key, options = { day: 'numeric', month: 'long', year: 'numeric' }) {
     const date = core.parseDate(key);
-    return new Intl.DateTimeFormat('vi-VN', { ...options, timeZone: 'UTC' }).format(
-      new Date(date.epoch * 86400000),
-    );
-  }
-  const dayEvents = (key) =>
-    data.events
-      .filter((event) => event.date === key)
-      .sort(
-        (first, second) =>
-          first.time.localeCompare(second.time) || first.title.localeCompare(second.title, 'vi'),
+    const signature = JSON.stringify(options);
+    if (!dateFormatters.has(signature))
+      dateFormatters.set(
+        signature,
+        new Intl.DateTimeFormat('vi-VN', { ...options, timeZone: 'UTC' }),
       );
-  const dayTransactions = (key) =>
-    data.transactions.filter((transaction) => transaction.date === key);
+    return dateFormatters.get(signature).format(new Date(date.epoch * 86400000));
+  }
+  function ensureDateIndex() {
+    if (indexedData === data) return;
+    eventIndex = new Map();
+    transactionIndex = new Map();
+    for (const [records, index] of [
+      [data.events, eventIndex],
+      [data.transactions, transactionIndex],
+    ]) {
+      for (const record of records) {
+        if (!index.has(record.date)) index.set(record.date, []);
+        index.get(record.date).push(record);
+      }
+    }
+    for (const records of eventIndex.values())
+      records.sort(
+        (first, second) =>
+          first.time.localeCompare(second.time) || titleCollator.compare(first.title, second.title),
+      );
+    indexedData = data;
+  }
+  const dayEvents = (key) => {
+    ensureDateIndex();
+    return eventIndex.get(key) ?? [];
+  };
+  const dayTransactions = (key) => {
+    ensureDateIndex();
+    return transactionIndex.get(key) ?? [];
+  };
   const periodData = () =>
     core.periodTransactions(
       data.transactions,
@@ -269,7 +300,10 @@
       if (total.count)
         net.title = `Thu: ${core.currency(total.income)} · Chi: ${core.currency(total.expense)} · Dư: ${core.currency(total.balance)}`;
       const items = [
-        ...holidays.map((item) => ({ title: item.title, className: 'holiday' })),
+        ...holidays.map((item) => ({
+          title: item.title,
+          className: 'holiday',
+        })),
         ...events.map((event) => ({
           title: `${event.time ? `${event.time} ` : ''}${event.title}`,
           className: event.color,
@@ -356,31 +390,44 @@
       : 'Ghi lại thu chi mỗi ngày để hiểu hơn thói quen của bạn.';
   }
   function renderTransactions() {
-    const transactions = core.filterTransactions(periodData(), {
+    const records = periodData();
+    const transactions = core.filterTransactions(records, {
       query: $('#transactionSearch').value,
       type: $('#typeFilter').value,
       category: $('#categoryFilter').value,
     });
     $('#transactionCount').textContent =
-      `${transactions.length} giao dịch${transactions.length !== periodData().length ? ` / ${periodData().length} trong kỳ` : ' trong kỳ đã chọn'}`;
+      `${transactions.length} giao dịch${transactions.length !== records.length ? ` / ${records.length} trong kỳ` : ' trong kỳ đã chọn'}`;
     const list = $('#transactionList');
+    transactionOffset = Math.max(
+      0,
+      Math.min(
+        transactionOffset,
+        Math.floor((transactions.length - 1) / DAY_PAGE_SIZE) * DAY_PAGE_SIZE,
+      ),
+    );
     list.replaceChildren();
     transactions
-      .slice(0, visibleTransactions)
+      .slice(transactionOffset, transactionOffset + DAY_PAGE_SIZE)
       .forEach((transaction) => list.append(transactionRow(transaction)));
-    $('#loadMore').hidden = transactions.length <= visibleTransactions;
+    $('#transactionPagination').hidden = transactions.length <= DAY_PAGE_SIZE;
+    $('#previousTransactions').disabled = transactionOffset === 0;
+    $('#loadMore').disabled = transactionOffset + DAY_PAGE_SIZE >= transactions.length;
+    $('#transactionPageStatus').textContent = transactions.length
+      ? `${transactionOffset + 1}–${Math.min(transactionOffset + DAY_PAGE_SIZE, transactions.length)} / ${transactions.length}`
+      : '0 / 0';
     if (!transactions.length)
       list.append(
         emptyState(
           'receipt',
-          periodData().length ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
-          periodData().length
+          records.length ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
+          records.length
             ? 'Thử đổi từ khóa, danh mục hoặc bộ lọc thu chi.'
             : 'Ghi một khoản thu hoặc chi. Phần còn lại, Nhịp sẽ tính giúp bạn.',
           {
-            label: periodData().length ? 'Xóa bộ lọc' : 'Ghi giao dịch đầu tiên',
+            label: records.length ? 'Xóa bộ lọc' : 'Ghi giao dịch đầu tiên',
             handler: () => {
-              if (periodData().length) {
+              if (records.length) {
                 $('#transactionSearch').value = '';
                 $('#typeFilter').value = '';
                 $('#categoryFilter').value = '';
@@ -474,6 +521,7 @@
     );
   }
   function ask(title, description, action = 'Xóa') {
+    if ($('#confirmDialog').open) return Promise.resolve(false);
     return new Promise((resolve) => {
       const dialog = $('#confirmDialog');
       $('#confirmHeading').textContent = title;
@@ -536,6 +584,10 @@
       return false;
     }
     if (!(await discardDraft())) return false;
+    if (selectedDate !== key || !dayDialog.open) {
+      dayOffsets.events = 0;
+      dayOffsets.money = 0;
+    }
     selectedDate = key;
     const date = core.parseDate(key);
     displayedYear = date.year;
@@ -544,8 +596,8 @@
     resetMoneyForm();
     setDayTab(tab);
     render();
-    renderDay();
     if (!dayDialog.open) {
+      renderDay();
       // Lưới ngày được dựng lại khi lưu; dùng điểm trả focus không bị tháo khỏi DOM.
       $('#newEntry').focus({ preventScroll: true });
       dayDialog.showModal();
@@ -605,6 +657,48 @@
     row.append(categoryIcon, description, amount, actions);
     return row;
   }
+  function renderDayList(kind, records, createRow) {
+    const list = $(kind === 'events' ? '#dayEvents' : '#dayTransactions');
+    const navigation = $(kind === 'events' ? '#dayEventsPagination' : '#dayTransactionsPagination');
+    const offset = Math.min(
+      dayOffsets[kind],
+      Math.max(0, Math.ceil(records.length / DAY_PAGE_SIZE) - 1) * DAY_PAGE_SIZE,
+    );
+    dayOffsets[kind] = offset;
+    list.replaceChildren(...records.slice(offset, offset + DAY_PAGE_SIZE).map(createRow));
+    navigation.replaceChildren();
+    navigation.hidden = records.length <= DAY_PAGE_SIZE;
+    if (records.length <= DAY_PAGE_SIZE) return;
+    const label = kind === 'events' ? 'Sự kiện' : 'Thu chi';
+    for (const [direction, delta, text] of [
+      ['prev', -1, 'Trước'],
+      ['next', 1, 'Tiếp'],
+    ]) {
+      const button = element('button', 'button', text);
+      button.type = 'button';
+      button.dataset.dayPage = `${kind}-${direction}`;
+      button.setAttribute('aria-label', `${label}: Trang ${delta < 0 ? 'trước' : 'tiếp'}`);
+      button.disabled = delta < 0 ? offset === 0 : offset + DAY_PAGE_SIZE >= records.length;
+      button.addEventListener('click', () => {
+        dayOffsets[kind] += delta * DAY_PAGE_SIZE;
+        renderDayList(kind, records, createRow);
+        const nextFocus =
+          navigation.querySelector(`[data-day-page="${kind}-${direction}"]:not(:disabled)`) ??
+          navigation.querySelector('button[data-day-page]:not(:disabled)');
+        nextFocus?.focus({ preventScroll: true });
+        list.scrollTop = 0;
+      });
+      if (delta > 0)
+        navigation.append(
+          element(
+            'span',
+            'entry-pagination-status',
+            `${offset + 1}–${Math.min(offset + DAY_PAGE_SIZE, records.length)} / ${records.length}`,
+          ),
+        );
+      navigation.append(button);
+    }
+  }
   function renderDay() {
     const date = core.parseDate(selectedDate);
     const moon = lunar.toLunar(selectedDate);
@@ -641,8 +735,8 @@
     const transactions = dayTransactions(selectedDate);
     $('#dayEventCount').textContent = events.length;
     $('#dayMoneyCount').textContent = transactions.length;
-    $('#dayEvents').replaceChildren(...events.map(eventRow));
-    $('#dayTransactions').replaceChildren(...transactions.slice().reverse().map(transactionRow));
+    renderDayList('events', events, eventRow);
+    renderDayList('money', transactions.slice().reverse(), transactionRow);
     if (!events.length)
       $('#dayEvents').append(
         emptyState(
@@ -705,7 +799,10 @@
     try {
       if (JSON.stringify(data[collection].find((item) => item.id === id)) !== snapshot)
         throw new Error('Mục này đã thay đổi ở tab khác. Vui lòng kiểm tra lại.');
-      commit({ ...data, [collection]: data[collection].filter((item) => item.id !== id) });
+      commit({
+        ...data,
+        [collection]: data[collection].filter((item) => item.id !== id),
+      });
       if (eventEdit === id && collection === 'events') resetEventForm();
       if (moneyEdit === id && collection === 'transactions') resetMoneyForm();
       toast('Đã xóa và lưu thay đổi.');
@@ -822,6 +919,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
   function exportBackup() {
+    loadData();
+    render();
     if (storageFault === 'corrupt') {
       downloadJson(rawRecovery ?? loadedRaw ?? '', `nhip-du-lieu-goc-${todayKey}.json`);
       toast('Đã xuất dữ liệu gốc chưa xử lý. Hãy giữ tệp này để phục hồi.');
@@ -887,20 +986,32 @@
     }
   }
   async function confirmImport() {
-    if (!importData) return;
+    if (!importData || importBusy) return;
+    importBusy = true;
+    $('#confirmImport').disabled = true;
     const incoming = importData;
+    const token = importToken;
+    const baseline = loadedRaw;
     const replace = $('input[name="importMode"]:checked').value === 'replace';
-    if (replace && (data.events.length || data.transactions.length || storageFault === 'corrupt')) {
-      if (
-        !(await ask(
-          'Thay thế toàn bộ dữ liệu?',
-          'Sự kiện và giao dịch hiện tại sẽ được thay bằng tệp đã chọn. Hãy chắc chắn bạn đã xuất bản sao lưu cần giữ.',
-          'Thay thế dữ liệu',
-        ))
-      )
-        return;
-    }
     try {
+      if (
+        replace &&
+        (data.events.length || data.transactions.length || storageFault === 'corrupt')
+      ) {
+        if (
+          !(await ask(
+            'Thay thế toàn bộ dữ liệu?',
+            'Sự kiện và giao dịch hiện tại sẽ được thay bằng tệp đã chọn. Hãy chắc chắn bạn đã xuất bản sao lưu cần giữ.',
+            'Thay thế dữ liệu',
+          ))
+        )
+          return;
+      }
+      if (token !== importToken || !$('#importDialog').open) return;
+      if (replace && loadedRaw !== baseline)
+        throw new Error(
+          'Dữ liệu đã thay đổi trong lúc chờ xác nhận. Hãy kiểm tra và xác nhận lại trước khi thay thế.',
+        );
       const before = data.events.length + data.transactions.length;
       const next = core.mergeData(data, incoming, replace);
       const added = next.events.length + next.transactions.length - before;
@@ -913,11 +1024,14 @@
       );
     } catch (error) {
       setError('#importError', error.message);
+    } finally {
+      importBusy = false;
+      $('#confirmImport').disabled = !importData;
     }
   }
   function changeView(next) {
     view = next;
-    visibleTransactions = 20;
+    transactionOffset = 0;
     if (location.hash !== `#${next}`) location.hash = next;
     render();
   }
@@ -929,7 +1043,7 @@
     if (next.year < core.MIN_YEAR || next.year > core.MAX_YEAR) return;
     displayedYear = next.year;
     displayedMonth = next.month;
-    visibleTransactions = 20;
+    transactionOffset = 0;
     render();
   }
   function goToday() {
@@ -941,6 +1055,7 @@
     displayedYear = Number(todayKey.slice(0, 4));
     displayedMonth = Number(todayKey.slice(5, 7)) - 1;
     selectedDate = todayKey;
+    transactionOffset = 0;
     render();
   }
   function updateTodayNote() {
@@ -1003,18 +1118,18 @@
     $('#nextMonth').addEventListener('click', () => navigatePeriod(1));
     $('#monthSelect').addEventListener('change', () => {
       displayedMonth = Number($('#monthSelect').value);
-      visibleTransactions = 20;
+      transactionOffset = 0;
       render();
     });
     $('#yearSelect').addEventListener('change', () => {
       displayedYear = Number($('#yearSelect').value);
-      visibleTransactions = 20;
+      transactionOffset = 0;
       render();
     });
     document.querySelectorAll('[data-period]').forEach((button) =>
       button.addEventListener('click', () => {
         period = button.dataset.period;
-        visibleTransactions = 20;
+        transactionOffset = 0;
         render();
       }),
     );
@@ -1088,19 +1203,30 @@
     );
     ['#transactionSearch', '#typeFilter', '#categoryFilter'].forEach((id) =>
       $(id).addEventListener(id === '#transactionSearch' ? 'input' : 'change', () => {
-        visibleTransactions = 20;
+        transactionOffset = 0;
         renderTransactions();
       }),
     );
-    $('#loadMore').addEventListener('click', () => {
-      visibleTransactions += 20;
-      renderTransactions();
-    });
+    for (const [selector, delta] of [
+      ['#previousTransactions', -1],
+      ['#loadMore', 1],
+    ])
+      $(selector).addEventListener('click', () => {
+        transactionOffset += delta * DAY_PAGE_SIZE;
+        renderTransactions();
+        const nextFocus = $(selector).disabled
+          ? $(delta > 0 ? '#previousTransactions' : '#loadMore')
+          : $(selector);
+        nextFocus.focus({ preventScroll: true });
+        $('#transactionList').scrollIntoView({ block: 'nearest' });
+      });
     $('#themeButton').addEventListener('click', () => {
       try {
         commit({
           ...data,
-          settings: { theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark' },
+          settings: {
+            theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark',
+          },
         });
       } catch (error) {
         toast(error.message);
@@ -1131,6 +1257,7 @@
       const next = location.hash === '#dashboard' ? 'dashboard' : 'calendar';
       if (next !== view) {
         view = next;
+        transactionOffset = 0;
         render();
       }
     });

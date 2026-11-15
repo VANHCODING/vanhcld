@@ -104,7 +104,7 @@
           <span>nhịp<span class="brand-period">.</span></span>
         </a>
         <p class="brand-caption">Ngày gọn gàng. Sống nhẹ nhàng.</p>
-        <nav class="main-nav">
+        <nav class="main-nav" aria-label="Điều hướng chính">
           <button class="nav-button active" id="navCalendar" type="button" aria-current="page">
             <svg class="icon"><use href="#i-calendar" /></svg>Lịch cá nhân<span
               class="nav-count"
@@ -358,9 +358,11 @@
               </select>
             </div>
             <div id="transactionList" class="transaction-list"></div>
-            <button type="button" id="loadMore" class="button load-more" hidden>
-              Xem thêm 20 giao dịch
-            </button>
+            <nav id="transactionPagination" class="entry-pagination" aria-label="Phân trang giao dịch" hidden>
+              <button type="button" id="previousTransactions" class="button" aria-label="Giao dịch: Trang trước">Trước</button>
+              <span id="transactionPageStatus" class="entry-pagination-status" aria-live="polite"></span>
+              <button type="button" id="loadMore" class="button" aria-label="Giao dịch: Trang tiếp">Tiếp</button>
+            </nav>
           </section>
         </section>
         <footer class="page-footer">
@@ -411,6 +413,7 @@
         </div>
         <section id="eventsPanel" role="tabpanel" aria-labelledby="eventsTab">
           <div id="dayEvents" class="entry-list"></div>
+          <nav id="dayEventsPagination" class="entry-pagination" aria-label="Phân trang sự kiện" hidden></nav>
           <form id="eventForm">
             <div class="form-heading">
               <h3 id="eventFormHeading">Thêm sự kiện</h3>
@@ -473,6 +476,7 @@
         </section>
         <section id="moneyPanel" role="tabpanel" aria-labelledby="moneyTab" hidden>
           <div id="dayTransactions" class="entry-list"></div>
+          <nav id="dayTransactionsPagination" class="entry-pagination" aria-label="Phân trang thu chi" hidden></nav>
           <form id="moneyForm">
             <div class="form-heading">
               <h3 id="moneyFormHeading">Ghi thu chi</h3>

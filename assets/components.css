@@ -217,10 +217,6 @@
   width: 14px;
   height: 14px;
 }
-.load-more {
-  display: flex;
-  margin: 20px auto 0;
-}
 .empty-state {
   display: flex;
   flex-direction: column;
@@ -316,6 +312,21 @@ body:has(dialog[open]) {
   overscroll-behavior: contain;
   flex: 1;
   min-height: 0;
+}
+.entry-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0;
+}
+.entry-pagination .button {
+  min-height: 40px;
+  padding: 7px 12px;
+}
+.entry-pagination-status {
+  color: var(--muted);
+  font-size: 11px;
 }
 .drawer-footer {
   display: flex;

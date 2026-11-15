@@ -5,13 +5,19 @@ const NhipCore = (() => {
   const MAX_YEAR = 2050;
   const MAX_AMOUNT = 999999999999;
   const STORAGE_KEY = 'nhip.personal.v1';
+  const currencyFormatter = new Intl.NumberFormat('vi-VN');
   const COLORS = ['olive', 'blue', 'rose', 'amber'];
   const CATEGORIES = [
     { id: 'food', name: 'Ăn uống', color: '#bc7958', icon: 'cup' },
     { id: 'transport', name: 'Di chuyển', color: '#7098a5', icon: 'car' },
     { id: 'shopping', name: 'Mua sắm', color: '#b49bc1', icon: 'bag' },
     { id: 'bills', name: 'Hóa đơn', color: '#d6b65c', icon: 'receipt' },
-    { id: 'entertainment', name: 'Giải trí', color: '#86a68b', icon: 'headphones' },
+    {
+      id: 'entertainment',
+      name: 'Giải trí',
+      color: '#86a68b',
+      icon: 'headphones',
+    },
     { id: 'education', name: 'Học tập', color: '#7592bd', icon: 'book' },
     { id: 'salary', name: 'Lương / Thưởng', color: '#58836c', icon: 'wallet' },
     { id: 'other', name: 'Khác', color: '#9a9890', icon: 'dots' },
@@ -175,13 +181,18 @@ const NhipCore = (() => {
       if (transaction.type === 'income') income += transaction.amount;
       else expense += transaction.amount;
     }
-    return { income, expense, balance: income - expense, count: transactions.length };
+    return {
+      income,
+      expense,
+      balance: income - expense,
+      count: transactions.length,
+    };
   }
   function periodTransactions(transactions, year, month = null) {
     const prefix = month === null ? String(year) : `${year}-${pad(month + 1)}`;
     return transactions.filter((transaction) => transaction.date.startsWith(`${prefix}-`));
   }
-  const currency = (amount) => `${new Intl.NumberFormat('vi-VN').format(amount)} ₫`;
+  const currency = (amount) => `${currencyFormatter.format(amount)} ₫`;
   function compactMoney(amount) {
     const absolute = Math.abs(amount);
     const divisor = absolute >= 1e9 ? 1e9 : absolute >= 1e6 ? 1e6 : absolute >= 1e3 ? 1e3 : 1;
