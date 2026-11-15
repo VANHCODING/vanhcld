@@ -1032,8 +1032,11 @@
   function changeView(next) {
     view = next;
     transactionOffset = 0;
-    if (location.hash !== `#${next}`) location.hash = next;
     render();
+  }
+  function clearViewHash() {
+    if (location.hash === '#calendar' || location.hash === '#dashboard')
+      history.replaceState(history.state, '', location.href.split('#')[0]);
   }
   function navigatePeriod(delta) {
     const next =
@@ -1084,6 +1087,7 @@
     document.querySelector(`[data-date="${key}"]`)?.focus({ preventScroll: true });
   }
   function boot() {
+    clearViewHash();
     for (let month = 0; month < 12; month++) {
       const option = element('option', '', `Tháng ${month + 1}`);
       option.value = month;
@@ -1108,6 +1112,10 @@
     $('#navCalendar').addEventListener('click', () => changeView('calendar'));
     $('#navDashboard').addEventListener('click', () => changeView('dashboard'));
     $('#openDashboard').addEventListener('click', () => changeView('dashboard'));
+    $('.brand').addEventListener('click', (event) => {
+      event.preventDefault();
+      changeView('calendar');
+    });
     $('#newEntry').addEventListener('click', () =>
       openDay(preferredDate(), view === 'dashboard' ? 'money' : 'events'),
     );
@@ -1254,12 +1262,10 @@
         ),
       );
     window.addEventListener('hashchange', () => {
+      if (location.hash !== '#calendar' && location.hash !== '#dashboard') return;
       const next = location.hash === '#dashboard' ? 'dashboard' : 'calendar';
-      if (next !== view) {
-        view = next;
-        transactionOffset = 0;
-        render();
-      }
+      clearViewHash();
+      if (next !== view) changeView(next);
     });
     window.addEventListener('storage', (event) => {
       if (event.key === core.STORAGE_KEY || event.key === null) {
