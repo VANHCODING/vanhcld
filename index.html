@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#f6f7f2" >
     <meta
       name="description"
-      content="Nhịp — Lịch cá nhân và sổ thu chi. Theo dõi từng ngày, cân bằng cuộc sống. Riêng tư, không tài khoản, không máy chủ."
+      content="Vanh Flow — Lịch cá nhân và sổ thu chi. Theo dõi từng ngày, cân bằng cuộc sống. Riêng tư, không tài khoản, không máy chủ."
     >
-    <title>Nhịp — Lịch &amp; thu chi cá nhân</title>
+    <title>Vanh Flow — Lịch &amp; thu chi cá nhân</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" >
     <link rel="stylesheet" href="./assets/styles.css" >
     <link rel="stylesheet" href="./assets/components.css" >
@@ -99,9 +99,9 @@
     </svg>
     <div class="app-shell">
       <aside class="sidebar" aria-label="Điều hướng chính">
-        <a class="brand" href="./" aria-label="Nhịp — Trang lịch">
+        <a class="brand" href="./" aria-label="Vanh Flow — Trang lịch">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span>nhịp<span class="brand-period">.</span></span>
+          <span>Vanh Flow<span class="brand-period">.</span></span>
         </a>
         <p class="brand-caption">Ngày gọn gàng. Sống nhẹ nhàng.</p>
         <nav class="main-nav" aria-label="Điều hướng chính">
@@ -196,36 +196,45 @@
           </button>
         </header>
         <section class="summary-strip" aria-label="Tổng hợp thu chi">
-          <div class="summary-item">
+          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="incomeDetails">
             <span class="metric-icon income"
               ><svg class="icon"><use href="#i-arrow-down" /></svg
             ></span>
-            <div>
+            <span class="metric-copy">
               <span class="metric-label">Tổng thu <span class="metric-period">tháng này</span></span
               ><strong id="totalIncome" class="income-text">0 ₫</strong>
-            </div>
-          </div>
+            </span>
+            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+          </button>
           <div class="summary-item">
             <span class="metric-icon expense"
               ><svg class="icon"><use href="#i-arrow-up" /></svg
             ></span>
-            <div>
+            <span class="metric-copy">
               <span class="metric-label">Tổng chi <span class="metric-period">tháng này</span></span
               ><strong id="totalExpense">0 ₫</strong>
-            </div>
+            </span>
           </div>
-          <div class="summary-item">
+          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="balanceDetails">
             <span class="metric-icon balance"
               ><svg class="icon"><use href="#i-wallet" /></svg
             ></span>
-            <div>
-              <span class="metric-label">Số dư <span class="metric-period">tháng này</span></span
+            <span class="metric-copy">
+              <span class="metric-label">Số dư <span id="balancePeriod" class="metric-period">cuối tháng này</span></span
               ><strong id="totalBalance">0 ₫</strong>
-            </div>
-            <span class="balance-decoration" aria-hidden="true"
-              ><i></i><i></i><i></i><i></i><i></i
-            ></span>
-          </div>
+            </span>
+            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+          </button>
+          <section class="summary-details" id="incomeDetails" aria-labelledby="incomeDetailsHeading" hidden>
+            <h2 id="incomeDetailsHeading">Nguồn thu trong kỳ</h2>
+            <dl class="summary-breakdown" id="incomeBreakdown"></dl>
+            <p id="noIncome" hidden>Chưa có khoản thu trong kỳ này.</p>
+          </section>
+          <section class="summary-details" id="balanceDetails" aria-labelledby="balanceDetailsHeading" hidden>
+            <h2 id="balanceDetailsHeading">Số dư từng quỹ</h2>
+            <p id="balanceAsOf"></p>
+            <dl class="summary-breakdown" id="fundBreakdown"></dl>
+          </section>
         </section>
         <div class="period-toolbar">
           <div class="date-navigation">
@@ -317,7 +326,7 @@
             </section>
             <section class="panel cashflow-panel">
               <div class="section-heading">
-                <h2>Nhịp thu chi</h2>
+                <h2>Dòng tiền của bạn</h2>
                 <svg class="icon"><use href="#i-chart" /></svg>
               </div>
               <div class="chart-legend">
@@ -514,8 +523,10 @@
             <p id="amountHint" class="field-hint">
               Nhập số nguyên dương, ví dụ 200,000. Tối đa 999,999,999,999đ.
             </p>
-            <label for="category">Danh mục</label
+            <label for="category" id="categoryLabel">Mục chi</label
             ><select id="category" required></select
+            ><label for="transactionFund" id="transactionFundLabel">Chi từ quỹ</label
+            ><select id="transactionFund" required></select
             ><label for="transactionNote">Ghi chú</label
             ><input
               id="transactionNote"
@@ -550,7 +561,7 @@
       </div>
       <h2 id="importHeading">Đón dữ liệu trở lại.</h2>
       <p class="modal-description">
-        Chọn bản sao lưu .json của Nhịp. Dữ liệu được kiểm tra ngay trên thiết bị, không tải lên máy
+        Chọn bản sao lưu .json của Vanh Flow hoặc Nhịp trước đây. Dữ liệu được kiểm tra ngay trên thiết bị, không tải lên máy
         chủ.
       </p>
       <label class="file-drop"

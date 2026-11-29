@@ -50,9 +50,6 @@
   .summary-item strong {
     font-size: 20px;
   }
-  .balance-decoration {
-    display: none;
-  }
   .analytics-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -206,7 +203,7 @@
     gap: 12px;
   }
   .brand {
-    font-size: 28px;
+    font-size: 22px;
   }
   .sidebar-tools {
     gap: 1px;
@@ -277,6 +274,21 @@
   .metric-icon .icon {
     width: 14px;
     height: 14px;
+  }
+  .summary-chevron.icon {
+    width: 13px;
+    height: 13px;
+    position: absolute;
+    right: 4px;
+    top: 0;
+    padding: 1px;
+  }
+  .summary-details {
+    margin-right: 12px;
+    margin-left: 12px;
+  }
+  .summary-breakdown {
+    grid-template-columns: minmax(0, 1fr);
   }
   .metric-label {
     font-size: 8px;

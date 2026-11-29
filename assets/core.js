@@ -19,9 +19,21 @@ const NhipCore = (() => {
       icon: 'headphones',
     },
     { id: 'education', name: 'Học tập', color: '#7592bd', icon: 'book' },
-    { id: 'salary', name: 'Lương / Thưởng', color: '#58836c', icon: 'wallet' },
+    { id: 'salary', name: 'Lương / Thưởng', color: '#58836c', icon: 'wallet', income: true },
+    { id: 'family', name: 'Tiền bố mẹ cho', color: '#86a68b', icon: 'wallet', income: true },
+    { id: 'side-income', name: 'Việc làm thêm', color: '#7098a5', icon: 'wallet', income: true },
     { id: 'other', name: 'Khác', color: '#9a9890', icon: 'dots' },
   ];
+  const FUNDS = [
+    { id: 'general', name: 'Quỹ chung' },
+    { id: 'living', name: 'Sinh hoạt' },
+    { id: 'savings', name: 'Tiết kiệm' },
+    { id: 'emergency', name: 'Dự phòng' },
+  ];
+  const DEFAULT_FUND = FUNDS[0].id;
+  const fundId = (transaction) => transaction.fund ?? DEFAULT_FUND;
+  const categoriesFor = (type) =>
+    CATEGORIES.filter((category) => category.id === 'other' || !!category.income === (type === 'income'));
   const pad = (value) => String(value).padStart(2, '0');
   const dateKey = (date) =>
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -77,7 +89,7 @@ const NhipCore = (() => {
     );
     ensure(
       input.app === 'nhip' && input.version === 1,
-      'Đây không phải bản sao lưu Nhịp phiên bản 1.',
+      'Đây không phải bản sao lưu Vanh Flow / Nhịp phiên bản 1.',
     );
     ensure(
       Array.isArray(input.events) && input.events.length <= 10000,
@@ -134,10 +146,15 @@ const NhipCore = (() => {
         CATEGORIES.some((category) => category.id === transaction.category),
         'Danh mục không hợp lệ.',
       );
+      ensure(
+        transaction.fund === undefined || FUNDS.some((fund) => fund.id === transaction.fund),
+        'Quỹ giao dịch không hợp lệ.',
+      );
       return {
         type: transaction.type,
         amount: transaction.amount,
         category: transaction.category,
+        ...(transaction.fund === undefined ? {} : { fund: transaction.fund }),
         note: text(transaction.note, 250, 'Ghi chú giao dịch'),
       };
     });
@@ -192,6 +209,17 @@ const NhipCore = (() => {
     const prefix = month === null ? String(year) : `${year}-${pad(month + 1)}`;
     return transactions.filter((transaction) => transaction.date.startsWith(`${prefix}-`));
   }
+  function fundBalances(transactions, year, month = null) {
+    const end = month === null ? `${year}-12-31` : `${year}-${pad(month + 1)}-${pad(daysInMonth(year, month))}`;
+    const balances = new Map(FUNDS.map((fund) => [fund.id, 0]));
+    for (const transaction of transactions) {
+      if (transaction.date > end) continue;
+      const id = fundId(transaction);
+      const change = transaction.type === 'income' ? transaction.amount : -transaction.amount;
+      balances.set(id, balances.get(id) + change);
+    }
+    return FUNDS.map((fund) => ({ ...fund, amount: balances.get(fund.id) }));
+  }
   const currency = (amount) => `${currencyFormatter.format(amount)} ₫`;
   function compactMoney(amount) {
     const absolute = Math.abs(amount);
@@ -241,6 +269,10 @@ const NhipCore = (() => {
     STORAGE_KEY,
     COLORS,
     CATEGORIES,
+    FUNDS,
+    DEFAULT_FUND,
+    fundId,
+    categoriesFor,
     pad,
     dateKey,
     parseDate,
@@ -254,6 +286,7 @@ const NhipCore = (() => {
     mergeData,
     totals,
     periodTransactions,
+    fundBalances,
     currency,
     compactMoney,
     parseAmount,

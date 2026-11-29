@@ -124,12 +124,8 @@
     ensureDateIndex();
     return transactionIndex.get(key) ?? [];
   };
-  const periodData = () =>
-    core.periodTransactions(
-      data.transactions,
-      displayedYear,
-      view === 'dashboard' && period === 'year' ? null : displayedMonth,
-    );
+  const periodMonth = () => (view === 'dashboard' && period === 'year' ? null : displayedMonth);
+  const periodData = () => core.periodTransactions(data.transactions, displayedYear, periodMonth());
   const newId = () =>
     globalThis.crypto?.randomUUID?.() ??
     `id_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
@@ -228,12 +224,37 @@
     );
     $('meta[name="theme-color"]').content = dark ? '#1b201d' : '#f7f8f4';
   }
+  function renderBreakdown(selector, rows) {
+    $(selector).replaceChildren(...rows.map(({ name, amount }) => {
+      const row = element('div', 'summary-breakdown-row');
+      row.append(
+        element('dt', '', name),
+        element('dd', amount < 0 ? 'expense-text' : '', core.currency(amount)),
+      );
+      return row;
+    }));
+  }
   function renderSummary() {
-    const total = core.totals(periodData());
+    const records = periodData();
+    const total = core.totals(records);
+    const funds = core.fundBalances(data.transactions, displayedYear, periodMonth());
+    const balance = funds.reduce((sum, fund) => sum + fund.amount, 0);
+    const incomeByCategory = new Map();
+    for (const { type, category, amount } of records) {
+      if (type === 'income') {
+        incomeByCategory.set(category, (incomeByCategory.get(category) ?? 0) + amount);
+      }
+    }
+    const sources = core.CATEGORIES.filter(({ id }) => incomeByCategory.has(id))
+      .map(({ id, name }) => ({ name, amount: incomeByCategory.get(id) }))
+      .sort((first, second) => second.amount - first.amount);
+    renderBreakdown('#incomeBreakdown', sources);
+    $('#noIncome').hidden = sources.length > 0;
+    renderBreakdown('#fundBreakdown', funds);
     for (const [id, amount] of [
       ['#totalIncome', total.income],
       ['#totalExpense', total.expense],
-      ['#totalBalance', total.balance],
+      ['#totalBalance', balance],
     ]) {
       $(id).replaceChildren(
         element('span', 'metric-full', core.currency(amount)),
@@ -241,13 +262,16 @@
       );
       $(id).title = core.currency(amount);
     }
-    $('#totalBalance').className = total.balance < 0 ? 'expense-text' : '';
+    $('#totalBalance').className = balance < 0 ? 'expense-text' : '';
+    const yearView = periodMonth() === null;
+    const periodLabel = yearView ? `năm ${displayedYear}` : `tháng ${displayedMonth + 1}`;
     document.querySelectorAll('.metric-period').forEach((node) => {
-      node.textContent =
-        view === 'dashboard' && period === 'year'
-          ? `năm ${displayedYear}`
-          : `tháng ${displayedMonth + 1}`;
+      node.textContent = periodLabel;
     });
+    $('#balancePeriod').textContent = `cuối ${periodLabel}`;
+    $('#balanceAsOf').textContent = yearView
+      ? `Cộng dồn đến hết năm ${displayedYear}.`
+      : `Cộng dồn đến hết tháng ${displayedMonth + 1}/${displayedYear}.`;
     $('#navEventCount').textContent = data.events.length;
     const backupAt = data.meta.lastBackupAt;
     $('#backupLabel').textContent = backupAt
@@ -386,7 +410,7 @@
       core.periodTransactions(data.transactions, displayedYear, displayedMonth),
     );
     $('#calendarInsight').textContent = total.count
-      ? `Bạn đã ghi ${total.count} giao dịch trong tháng. Số dư hiện tại là ${core.currency(total.balance)}.`
+      ? `Bạn đã ghi ${total.count} giao dịch trong tháng. Thu trừ chi trong tháng là ${core.currency(total.balance)}.`
       : 'Ghi lại thu chi mỗi ngày để hiểu hơn thói quen của bạn.';
   }
   function renderTransactions() {
@@ -423,7 +447,7 @@
           records.length ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
           records.length
             ? 'Thử đổi từ khóa, danh mục hoặc bộ lọc thu chi.'
-            : 'Ghi một khoản thu hoặc chi. Phần còn lại, Nhịp sẽ tính giúp bạn.',
+            : 'Ghi một khoản thu hoặc chi. Phần còn lại, Vanh Flow sẽ tính giúp bạn.',
           {
             label: records.length ? 'Xóa bộ lọc' : 'Ghi giao dịch đầu tiên',
             handler: () => {
@@ -445,7 +469,7 @@
     $('#calendarLegend').hidden = dashboard;
     $('#periodMode').hidden = !dashboard;
     $('#monthSelect').hidden = dashboard && period === 'year';
-    $('#pageTitle').textContent = dashboard ? 'Thu chi có nhịp.' : 'Lịch của bạn';
+    $('#pageTitle').textContent = dashboard ? 'Thu chi của bạn' : 'Lịch của bạn';
     $('#pageSubtitle').textContent = dashboard
       ? 'Hiểu dòng tiền, dành chỗ cho những ưu tiên.'
       : 'Mỗi ngày một chút, cuộc sống cân bằng hơn.';
@@ -554,8 +578,20 @@
     setError('#eventError');
     eventBaseline = fingerprint($('#eventForm'));
   }
+  function fillMoneyCategories(type, selected, legacyCategory) {
+    const select = $('#category');
+    const categories = core.categoriesFor(type);
+    if (legacyCategory && !categories.some(({ id }) => id === legacyCategory)) {
+      categories.push(core.CATEGORIES.find(({ id }) => id === legacyCategory));
+    }
+    select.replaceChildren(...categories.map(({ id, name }) => new Option(name, id)));
+    if (categories.some(({ id }) => id === selected)) select.value = selected;
+    $('#categoryLabel').textContent = type === 'income' ? 'Nguồn thu' : 'Mục chi';
+    $('#transactionFundLabel').textContent = type === 'income' ? 'Thu vào quỹ' : 'Chi từ quỹ';
+  }
   function resetMoneyForm() {
     $('#moneyForm').reset();
+    fillMoneyCategories('expense');
     moneyEdit = null;
     moneySnapshot = '';
     $('#moneyFormHeading').textContent = 'Ghi thu chi';
@@ -626,6 +662,7 @@
   }
   function transactionRow(transaction) {
     const category = core.CATEGORIES.find((item) => item.id === transaction.category);
+    const fund = core.FUNDS.find(({ id }) => id === core.fundId(transaction));
     const row = element('div', 'transaction-row');
     const categoryIcon = element('span', 'category-icon');
     categoryIcon.append(icon(category.icon));
@@ -637,7 +674,7 @@
       element(
         'p',
         '',
-        `${category.name} · ${dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
+        `${category.name} · ${fund.name} · ${dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
       ),
     );
     const amount = element(
@@ -775,7 +812,8 @@
     moneyEdit = id;
     moneySnapshot = JSON.stringify(transaction);
     $('#amount').value = transaction.amount.toLocaleString('en-US');
-    $('#category').value = transaction.category;
+    fillMoneyCategories(transaction.type, transaction.category, transaction.category);
+    $('#transactionFund').value = core.fundId(transaction);
     $('#transactionNote').value = transaction.note;
     document.querySelector(`input[name="transactionType"][value="${transaction.type}"]`).checked =
       true;
@@ -864,6 +902,7 @@
         type: $('input[name="transactionType"]:checked').value,
         amount,
         category: $('#category').value,
+        fund: $('#transactionFund').value,
         note: $('#transactionNote').value,
       };
       const transactions = moneyEdit
@@ -922,7 +961,7 @@
     loadData();
     render();
     if (storageFault === 'corrupt') {
-      downloadJson(rawRecovery ?? loadedRaw ?? '', `nhip-du-lieu-goc-${todayKey}.json`);
+      downloadJson(rawRecovery ?? loadedRaw ?? '', `vanh-flow-du-lieu-goc-${todayKey}.json`);
       toast('Đã xuất dữ liệu gốc chưa xử lý. Hãy giữ tệp này để phục hồi.');
       return;
     }
@@ -934,7 +973,7 @@
     };
     downloadJson(
       JSON.stringify(backup, null, 2),
-      `nhip-backup-${core.dateKey(now)}-${core.pad(now.getHours())}${core.pad(now.getMinutes())}.json`,
+      `vanh-flow-backup-${core.dateKey(now)}-${core.pad(now.getHours())}${core.pad(now.getMinutes())}.json`,
     );
     try {
       commit(backup);
@@ -973,7 +1012,7 @@
       try {
         parsed = JSON.parse(content.replace(/^\uFEFF/, ''));
       } catch {
-        throw new Error('Nội dung JSON không hợp lệ. Hãy chọn bản sao lưu được xuất từ Nhịp.');
+        throw new Error('Nội dung JSON không hợp lệ. Hãy chọn bản sao lưu được xuất từ Vanh Flow hoặc Nhịp trước đây.');
       }
       importData = core.validateData(parsed);
       $('#importFileName').textContent = file.name;
@@ -1098,13 +1137,17 @@
       option.value = year;
       $('#yearSelect').append(option);
     }
-    core.CATEGORIES.forEach((category) => {
-      for (const select of [$('#category'), $('#categoryFilter')]) {
-        const option = element('option', '', category.name);
-        option.value = category.id;
-        select.append(option);
-      }
-    });
+    for (const { id, name } of core.CATEGORIES) $('#categoryFilter').add(new Option(name, id));
+    for (const { id, name } of core.FUNDS) $('#transactionFund').add(new Option(name, id));
+    const summaryToggles = document.querySelectorAll('.summary-toggle');
+    summaryToggles.forEach((toggle) => toggle.addEventListener('click', () => {
+      const open = toggle.getAttribute('aria-expanded') === 'false';
+      summaryToggles.forEach((button) => {
+        const expanded = open && button === toggle;
+        button.setAttribute('aria-expanded', String(expanded));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !expanded;
+      });
+    }));
     loadData();
     resetEventForm();
     resetMoneyForm();
@@ -1203,10 +1246,7 @@
     });
     document.querySelectorAll('input[name="transactionType"]').forEach((input) =>
       input.addEventListener('change', () => {
-        if (input.checked && input.value === 'income' && $('#category').value === 'food')
-          $('#category').value = 'salary';
-        if (input.checked && input.value === 'expense' && $('#category').value === 'salary')
-          $('#category').value = 'food';
+        if (input.checked) fillMoneyCategories(input.value, $('#category').value);
       }),
     );
     ['#transactionSearch', '#typeFilter', '#categoryFilter'].forEach((id) =>
@@ -1244,7 +1284,7 @@
     $('#exportButton').addEventListener('click', exportBackup);
     $('#backupReminder').addEventListener('click', exportBackup);
     $('#recoverRaw').addEventListener('click', () =>
-      downloadJson(rawRecovery ?? loadedRaw ?? '', `nhip-du-lieu-goc-${todayKey}.json`),
+      downloadJson(rawRecovery ?? loadedRaw ?? '', `vanh-flow-du-lieu-goc-${todayKey}.json`),
     );
     $('#importButton').addEventListener('click', openImport);
     $('#importFile').addEventListener('change', readImportFile);

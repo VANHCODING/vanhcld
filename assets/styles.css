@@ -194,20 +194,22 @@ svg {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 9px;
   width: fit-content;
-  margin: 0 10px;
+  margin: 0;
   color: var(--text);
-  font-size: 37px;
+  font-size: 26px;
   font-weight: 800;
-  letter-spacing: -2px;
+  letter-spacing: -1px;
   line-height: 1.2;
+  white-space: nowrap;
 }
 .brand-period {
   color: var(--olive);
 }
 .brand-mark {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-end;
   gap: 4px;
   width: 35px;
@@ -549,8 +551,67 @@ svg {
 .summary-item + .summary-item {
   border-left: 1px solid var(--line);
 }
-.summary-item > div {
+.summary-item .metric-copy {
   min-width: 0;
+}
+.summary-toggle {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+}
+.summary-toggle:hover .summary-chevron,
+.summary-toggle[aria-expanded='true'] .summary-chevron {
+  color: var(--olive);
+  background: var(--olive-soft);
+}
+.summary-chevron.icon {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.summary-toggle[aria-expanded='true'] .summary-chevron {
+  transform: rotate(180deg);
+}
+.summary-details {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  margin: 19px 25px 0;
+  padding-top: 14px;
+}
+.summary-details h2 {
+  font-size: 13px;
+  margin: 0 0 5px;
+}
+.summary-details p {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0;
+}
+.summary-breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+  margin: 0;
+}
+.summary-breakdown-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.summary-breakdown-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .metric-icon {
   width: 39px;
@@ -597,33 +658,6 @@ svg {
 }
 .expense-text {
   color: var(--expense);
-}
-.balance-decoration {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  margin-left: auto;
-  height: 30px;
-  opacity: 0.6;
-}
-.balance-decoration i {
-  width: 4px;
-  background: var(--olive-soft);
-  border-radius: 2px;
-  height: 25%;
-}
-.balance-decoration i:nth-child(2) {
-  height: 45%;
-}
-.balance-decoration i:nth-child(3) {
-  height: 38%;
-}
-.balance-decoration i:nth-child(4) {
-  height: 75%;
-}
-.balance-decoration i:nth-child(5) {
-  height: 100%;
-  background: var(--olive);
 }
 .period-toolbar {
   display: flex;
