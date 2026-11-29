@@ -10,27 +10,24 @@ const NhipCore = (() => {
   const CATEGORIES = [
     { id: 'food', name: 'Ăn uống', color: '#bc7958', icon: 'cup' },
     { id: 'transport', name: 'Di chuyển', color: '#7098a5', icon: 'car' },
-    { id: 'shopping', name: 'Mua sắm', color: '#b49bc1', icon: 'bag' },
-    { id: 'bills', name: 'Hóa đơn', color: '#d6b65c', icon: 'receipt' },
-    {
-      id: 'entertainment',
-      name: 'Giải trí',
-      color: '#86a68b',
-      icon: 'headphones',
-    },
+    { id: 'personal-spending', name: 'Chi tiêu cá nhân', color: '#b49bc1', icon: 'bag' },
     { id: 'education', name: 'Học tập', color: '#7592bd', icon: 'book' },
-    { id: 'salary', name: 'Lương / Thưởng', color: '#58836c', icon: 'wallet', income: true },
+    { id: 'salary', name: 'Lương, thưởng và làm thêm', color: '#58836c', icon: 'wallet', income: true },
     { id: 'family', name: 'Tiền bố mẹ cho', color: '#86a68b', icon: 'wallet', income: true },
-    { id: 'side-income', name: 'Việc làm thêm', color: '#7098a5', icon: 'wallet', income: true },
     { id: 'other', name: 'Khác', color: '#9a9890', icon: 'dots' },
   ];
   const FUNDS = [
-    { id: 'general', name: 'Quỹ chung' },
+    { id: 'general', name: 'Cá nhân' },
     { id: 'living', name: 'Sinh hoạt' },
-    { id: 'savings', name: 'Tiết kiệm' },
-    { id: 'emergency', name: 'Dự phòng' },
   ];
-  const DEFAULT_FUND = FUNDS[0].id;
+  const DEFAULT_FUND = 'general';
+  const legacyCategories = new Map([
+    ['shopping', 'personal-spending'],
+    ['bills', 'personal-spending'],
+    ['entertainment', 'personal-spending'],
+    ['side-income', 'salary'],
+  ]);
+  const retiredFunds = new Set(['savings', 'emergency']);
   const fundId = (transaction) => transaction.fund ?? DEFAULT_FUND;
   const categoriesFor = (type) =>
     CATEGORIES.filter((category) => category.id === 'other' || !!category.income === (type === 'income'));
@@ -142,19 +139,18 @@ const NhipCore = (() => {
           transaction.amount <= MAX_AMOUNT,
         'Số tiền phải là số nguyên dương, tối đa 999.999.999.999đ.',
       );
+      const category = legacyCategories.get(transaction.category) ?? transaction.category;
+      const fund = retiredFunds.has(transaction.fund) ? DEFAULT_FUND : transaction.fund;
+      ensure(CATEGORIES.some(({ id }) => id === category), 'Danh mục không hợp lệ.');
       ensure(
-        CATEGORIES.some((category) => category.id === transaction.category),
-        'Danh mục không hợp lệ.',
-      );
-      ensure(
-        transaction.fund === undefined || FUNDS.some((fund) => fund.id === transaction.fund),
+        fund === undefined || FUNDS.some(({ id }) => id === fund),
         'Quỹ giao dịch không hợp lệ.',
       );
       return {
         type: transaction.type,
         amount: transaction.amount,
-        category: transaction.category,
-        ...(transaction.fund === undefined ? {} : { fund: transaction.fund }),
+        category,
+        ...(fund === undefined ? {} : { fund }),
         note: text(transaction.note, 250, 'Ghi chú giao dịch'),
       };
     });
@@ -210,15 +206,20 @@ const NhipCore = (() => {
     return transactions.filter((transaction) => transaction.date.startsWith(`${prefix}-`));
   }
   function fundBalances(transactions, year, month = null) {
-    const end = month === null ? `${year}-12-31` : `${year}-${pad(month + 1)}-${pad(daysInMonth(year, month))}`;
-    const balances = new Map(FUNDS.map((fund) => [fund.id, 0]));
+    const period = month === null ? String(year) : `${year}-${pad(month + 1)}`;
+    const balances = new Map(FUNDS.map(({ id }) => [id, { available: 0, spent: 0 }]));
     for (const transaction of transactions) {
-      if (transaction.date > end) continue;
-      const id = fundId(transaction);
-      const change = transaction.type === 'income' ? transaction.amount : -transaction.amount;
-      balances.set(id, balances.get(id) + change);
+      const transactionPeriod = transaction.date.slice(0, period.length);
+      if (transactionPeriod > period) continue;
+      const balance = balances.get(fundId(transaction));
+      if (transaction.type === 'income') balance.available += transaction.amount;
+      else if (transactionPeriod === period) balance.spent += transaction.amount;
+      else balance.available -= transaction.amount;
     }
-    return FUNDS.map((fund) => ({ ...fund, amount: balances.get(fund.id) }));
+    return FUNDS.map((fund) => {
+      const { available, spent } = balances.get(fund.id);
+      return { ...fund, available, spent, amount: available - spent };
+    });
   }
   const currency = (amount) => `${currencyFormatter.format(amount)} ₫`;
   function compactMoney(amount) {

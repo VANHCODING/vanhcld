@@ -234,6 +234,22 @@
       return row;
     }));
   }
+  function renderFundBreakdown(funds, periodLabel) {
+    $('#balanceAsOf').textContent =
+      `Tổng tiền của mỗi quỹ gồm số dư đầu kỳ và tiền thu trong ${periodLabel}.`;
+    $('#fundBreakdown').replaceChildren(...funds.map(({ name, available, spent, amount }) => {
+      const row = element('div', 'fund-breakdown-row');
+      const amounts = element('dd', 'fund-amounts');
+      const remaining = element('span', 'fund-remaining');
+      remaining.append(
+        element('strong', amount < 0 ? 'expense-text' : '', `Còn ${core.currency(amount)}`),
+        element('span', 'fund-available', `trên ${core.currency(available)}`),
+      );
+      amounts.append(remaining, element('span', 'fund-spent', `Đã chi ${core.currency(spent)}`));
+      row.append(element('dt', '', name), amounts);
+      return row;
+    }));
+  }
   function renderSummary() {
     const records = periodData();
     const total = core.totals(records);
@@ -250,7 +266,6 @@
       .sort((first, second) => second.amount - first.amount);
     renderBreakdown('#incomeBreakdown', sources);
     $('#noIncome').hidden = sources.length > 0;
-    renderBreakdown('#fundBreakdown', funds);
     for (const [id, amount] of [
       ['#totalIncome', total.income],
       ['#totalExpense', total.expense],
@@ -269,9 +284,7 @@
       node.textContent = periodLabel;
     });
     $('#balancePeriod').textContent = `cuối ${periodLabel}`;
-    $('#balanceAsOf').textContent = yearView
-      ? `Cộng dồn đến hết năm ${displayedYear}.`
-      : `Cộng dồn đến hết tháng ${displayedMonth + 1}/${displayedYear}.`;
+    renderFundBreakdown(funds, yearView ? periodLabel : `${periodLabel}/${displayedYear}`);
     $('#navEventCount').textContent = data.events.length;
     const backupAt = data.meta.lastBackupAt;
     $('#backupLabel').textContent = backupAt

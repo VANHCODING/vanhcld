@@ -613,6 +613,36 @@ svg {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.fund-breakdown-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.fund-breakdown-row dt {
+  font-weight: 600;
+}
+.fund-amounts {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.fund-remaining {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 5px;
+}
+.fund-available,
+.fund-spent {
+  color: var(--muted);
+}
+.fund-spent {
+  display: block;
+  margin-top: 2px;
+}
 .metric-icon {
   width: 39px;
   height: 39px;
