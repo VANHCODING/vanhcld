@@ -1,6 +1,6 @@
 @font-face {
   font-family: Jakarta;
-  src: url('./fonts/plus-jakarta-sans.ttf') format('truetype');
+  src: url('./fonts/plus-jakarta-sans.woff2') format('woff2');
   font-style: normal;
   font-weight: 200 800;
   font-display: swap;

@@ -504,6 +504,17 @@
     min-height: 37px;
     font-size: 10px;
   }
+  #fundFilter {
+    width: 100%;
+  }
+  .type-options {
+    gap: 5px;
+  }
+  .type-options span {
+    padding: 8px 3px;
+    white-space: nowrap;
+    gap: 4px;
+  }
   .transaction-row {
     gap: 9px;
     padding: 13px 0;

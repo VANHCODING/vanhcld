@@ -15,12 +15,16 @@ const NhipCharts = (() => {
     return node;
   }
   function spending(chart, breakdown, totalLabel, transactions) {
-    const total = core.totals(transactions).expense;
+    let total = 0;
+    const byCategory = new Map();
+    for (const { type, category, amount } of transactions) {
+      if (type !== 'expense') continue;
+      total += amount;
+      byCategory.set(category, (byCategory.get(category) ?? 0) + amount);
+    }
     const categories = core.CATEGORIES.map((category) => ({
       ...category,
-      amount: transactions
-        .filter((item) => item.type === 'expense' && item.category === category.id)
-        .reduce((sum, item) => sum + item.amount, 0),
+      amount: byCategory.get(category.id) ?? 0,
     }))
       .filter((category) => category.amount > 0)
       .sort((first, second) => second.amount - first.amount);
@@ -92,6 +96,7 @@ const NhipCharts = (() => {
     const count = month === null ? 12 : core.daysInMonth(year, month);
     const buckets = Array.from({ length: count }, () => ({ income: 0, expense: 0 }));
     transactions.forEach((transaction) => {
+      if (transaction.type === 'transfer') return;
       const date = core.parseDate(transaction.date);
       const index = month === null ? date.month - 1 : date.day - 1;
       buckets[index][transaction.type] += transaction.amount;

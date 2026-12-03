@@ -32,6 +32,75 @@
   padding: 24px;
   min-width: 0;
 }
+.planning-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.planning-grid:has(#budgetPanel[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.planning-list {
+  margin-top: 12px;
+  max-height: 22rem;
+  overflow: auto;
+}
+.plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.plan-row p {
+  margin: 3px 0 0;
+}
+.plan-row progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--olive);
+}
+.plan-row[data-limit='near'] progress {
+  accent-color: var(--gold);
+}
+.plan-row[data-limit='full'] progress {
+  accent-color: var(--expense);
+}
+.planning-form {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.planning-form label {
+  display: block;
+  font-size: 12px;
+}
+.planning-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.planning-fields label {
+  margin-bottom: 6px;
+}
+.day-recurring {
+  background: var(--blue-bg);
+  border-radius: 8px;
+  padding: 10px 12px 0;
+  margin-bottom: 12px;
+}
+.day-recurring h3 {
+  margin: 0 0 6px;
+}
+.day-pill.recurring {
+  color: var(--blue);
+  background: var(--blue-bg);
+}
+.transfer-text {
+  color: var(--blue);
+}
 .spending-content {
   display: flex;
   align-items: center;
@@ -654,7 +723,7 @@ fieldset {
 }
 .type-options {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -694,6 +763,11 @@ fieldset {
   border-color: var(--income);
   color: var(--income);
   background: var(--income-bg);
+}
+.type-options input[value='transfer']:checked + span {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-bg);
 }
 .type-options input:focus-visible + span {
   outline: 3px solid var(--olive);

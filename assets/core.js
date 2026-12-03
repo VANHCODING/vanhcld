@@ -21,6 +21,13 @@ const NhipCore = (() => {
     { id: 'living', name: 'Sinh hoạt' },
   ];
   const DEFAULT_FUND = 'general';
+  const RECURRING_INTERVALS = [
+    { id: 1, name: 'Hằng tháng' },
+    { id: 3, name: 'Mỗi 3 tháng' },
+    { id: 6, name: 'Mỗi 6 tháng' },
+    { id: 12, name: 'Hằng năm' },
+  ];
+  const validFund = (fund) => FUNDS.some(({ id }) => id === fund);
   const legacyCategories = new Map([
     ['shopping', 'personal-spending'],
     ['bills', 'personal-spending'],
@@ -30,7 +37,8 @@ const NhipCore = (() => {
   const retiredFunds = new Set(['savings', 'emergency']);
   const fundId = (transaction) => transaction.fund ?? DEFAULT_FUND;
   const categoriesFor = (type) =>
-    CATEGORIES.filter((category) => category.id === 'other' || !!category.income === (type === 'income'));
+    type === 'transfer' ? [] :
+      CATEGORIES.filter((category) => category.id === 'other' || !!category.income === (type === 'income'));
   const pad = (value) => String(value).padStart(2, '0');
   const dateKey = (date) =>
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -65,6 +73,8 @@ const NhipCore = (() => {
       version: 1,
       events: [],
       transactions: [],
+      budgets: [],
+      recurring: [],
       settings: { theme: 'light' },
       meta: { lastBackupAt: null },
     };
@@ -78,6 +88,16 @@ const NhipCore = (() => {
       `${label} không hợp lệ.`,
     );
     return value.trim();
+  }
+  function validateAmount(amount) {
+    ensure(
+      Number.isSafeInteger(amount) && amount > 0 && amount <= MAX_AMOUNT,
+      'Số tiền phải là số nguyên dương, tối đa 999.999.999.999đ.',
+    );
+    return amount;
+  }
+  function budgetId(date, scope, key) {
+    return `budget_${date}_${scope}_${key}`;
   }
   function validateData(input) {
     ensure(
@@ -96,6 +116,11 @@ const NhipCore = (() => {
       Array.isArray(input.transactions) && input.transactions.length <= 5000,
       'Danh sách giao dịch không hợp lệ hoặc vượt 5.000 mục.',
     );
+    const optionalRecords = (key, limit) => {
+      const records = Object.hasOwn(input, key) ? input[key] : [];
+      ensure(Array.isArray(records) && records.length <= limit, 'Danh sách kế hoạch không hợp lệ hoặc quá dài.');
+      return records;
+    };
     const readRecords = (records, reader) => {
       const ids = new Set();
       return records.map((record) => {
@@ -129,30 +154,51 @@ const NhipCore = (() => {
       };
     });
     const transactions = readRecords(input.transactions, (transaction) => {
+      const { type } = transaction;
+      const amount = validateAmount(transaction.amount);
+      const note = text(transaction.note, 250, 'Ghi chú giao dịch');
+      if (type === 'transfer') {
+        const { fund, toFund } = transaction;
+        ensure(validFund(fund) && validFund(toFund) && fund !== toFund, 'Hãy chọn hai quỹ khác nhau.');
+        return { type, amount, fund, toFund, note };
+      }
       ensure(
-        transaction.type === 'income' || transaction.type === 'expense',
+        type === 'income' || type === 'expense',
         'Loại giao dịch không hợp lệ.',
-      );
-      ensure(
-        Number.isSafeInteger(transaction.amount) &&
-          transaction.amount > 0 &&
-          transaction.amount <= MAX_AMOUNT,
-        'Số tiền phải là số nguyên dương, tối đa 999.999.999.999đ.',
       );
       const category = legacyCategories.get(transaction.category) ?? transaction.category;
       const fund = retiredFunds.has(transaction.fund) ? DEFAULT_FUND : transaction.fund;
       ensure(CATEGORIES.some(({ id }) => id === category), 'Danh mục không hợp lệ.');
       ensure(
-        fund === undefined || FUNDS.some(({ id }) => id === fund),
+        fund === undefined || validFund(fund),
         'Quỹ giao dịch không hợp lệ.',
       );
       return {
-        type: transaction.type,
-        amount: transaction.amount,
+        type,
+        amount,
         category,
         ...(fund === undefined ? {} : { fund }),
-        note: text(transaction.note, 250, 'Ghi chú giao dịch'),
+        note,
       };
+    });
+    const budgets = readRecords(optionalRecords('budgets', 3000), ({ id, date, scope, key, amount }) => {
+      ensure(
+        date.endsWith('-01') && id === budgetId(date, scope, key) &&
+          ((scope === 'fund' && validFund(key)) ||
+            (scope === 'category' && categoriesFor('expense').some((category) => category.id === key))),
+        'Phạm vi ngân sách không hợp lệ.',
+      );
+      return { scope, key, amount: validateAmount(amount) };
+    });
+    const recurring = readRecords(optionalRecords('recurring', 100), (rule) => {
+      const { type, category, fund } = rule;
+      ensure(rule.id.length <= 60, 'ID khoản định kỳ quá dài.');
+      ensure(type === 'income' || type === 'expense', 'Khoản định kỳ phải là khoản thu hoặc chi.');
+      ensure(validFund(fund), 'Quỹ giao dịch không hợp lệ.');
+      ensure(categoriesFor(type).some(({ id }) => id === category), 'Danh mục không hợp lệ.');
+      const interval = rule.interval ?? 1;
+      ensure(RECURRING_INTERVALS.some(({ id }) => id === interval), 'Chu kỳ lặp không hợp lệ.');
+      return { type, category, fund, interval, amount: validateAmount(rule.amount), note: text(rule.note, 250, 'Tên khoản định kỳ', true) };
     });
     const theme = input.settings?.theme ?? 'light';
     ensure(['light', 'dark', 'system'].includes(theme), 'Chế độ giao diện không hợp lệ.');
@@ -169,6 +215,8 @@ const NhipCore = (() => {
       version: 1,
       events,
       transactions,
+      budgets,
+      recurring,
       settings: { theme },
       meta: { lastBackupAt },
     };
@@ -185,6 +233,8 @@ const NhipCore = (() => {
       transactions: replace
         ? imported.transactions
         : merge(current.transactions, imported.transactions),
+      budgets: replace ? imported.budgets : merge(current.budgets ?? [], imported.budgets),
+      recurring: replace ? imported.recurring : merge(current.recurring ?? [], imported.recurring),
     });
   }
   function totals(transactions) {
@@ -192,7 +242,7 @@ const NhipCore = (() => {
     let expense = 0;
     for (const transaction of transactions) {
       if (transaction.type === 'income') income += transaction.amount;
-      else expense += transaction.amount;
+      else if (transaction.type === 'expense') expense += transaction.amount;
     }
     return {
       income,
@@ -213,12 +263,36 @@ const NhipCore = (() => {
       if (transactionPeriod > period) continue;
       const balance = balances.get(fundId(transaction));
       if (transaction.type === 'income') balance.available += transaction.amount;
-      else if (transactionPeriod === period) balance.spent += transaction.amount;
+      else if (transaction.type === 'transfer') {
+        balance.available -= transaction.amount;
+        balances.get(transaction.toFund).available += transaction.amount;
+      } else if (transactionPeriod === period) balance.spent += transaction.amount;
       else balance.available -= transaction.amount;
     }
     return FUNDS.map((fund) => {
       const { available, spent } = balances.get(fund.id);
       return { ...fund, available, spent, amount: available - spent };
+    });
+  }
+  function budgetStatus(budget, transactions) {
+    const spent = transactions.reduce((sum, record) => {
+      const key = budget.scope === 'fund' ? fundId(record) : record.category;
+      return record.type === 'expense' && key === budget.key &&
+        record.date.slice(0, 7) === budget.date.slice(0, 7) ? sum + record.amount : sum;
+    }, 0);
+    return { spent, remaining: budget.amount - spent, percent: spent / budget.amount * 100 };
+  }
+  function recurringForMonth(rules, year, month, postedIds) {
+    const prefix = `${year}-${pad(month + 1)}`;
+    const lastDay = daysInMonth(year, month);
+    return rules.flatMap((rule) => {
+      const id = `rec_${year}${pad(month + 1)}_${rule.id}`;
+      const start = parseDate(rule.date);
+      const monthsSince = (year - start.year) * 12 + month + 1 - start.month;
+      if (monthsSince < 0 || monthsSince % (rule.interval ?? 1) !== 0 || postedIds.has(id)) return [];
+      const { type, category, fund, amount, note } = rule;
+      const day = Math.min(start.day, lastDay);
+      return [{ id, date: `${prefix}-${pad(day)}`, type, category, fund, amount, note }];
     });
   }
   const currency = (amount) => `${currencyFormatter.format(amount)} ₫`;
@@ -244,19 +318,20 @@ const NhipCore = (() => {
       .replaceAll('Đ', 'D')
       .toLowerCase();
   }
-  function filterTransactions(transactions, { query = '', type = '', category = '' } = {}) {
+  function filterTransactions(transactions, { query = '', type = '', category = '', fund = '' } = {}) {
     const needle = searchText(query.trim());
     return transactions
       .filter((transaction) => {
-        const label = CATEGORIES.find((item) => item.id === transaction.category)?.name ?? '';
-        return (
-          (!type || transaction.type === type) &&
-          (!category || transaction.category === category) &&
-          (!needle ||
-            searchText(
-              `${transaction.note} ${label} ${transaction.date} ${transaction.amount}`,
-            ).includes(needle))
-        );
+        if ((type && transaction.type !== type) ||
+            (category && transaction.category !== category) ||
+            (fund && fundId(transaction) !== fund && transaction.toFund !== fund)) return false;
+        if (!needle) return true;
+        const label = transaction.type === 'transfer'
+          ? `Chuyển quỹ ${FUNDS.find(({ id }) => id === transaction.fund)?.name} ${FUNDS.find(({ id }) => id === transaction.toFund)?.name}`
+          : CATEGORIES.find((item) => item.id === transaction.category)?.name ?? '';
+        return searchText(
+          `${transaction.note} ${label} ${transaction.date} ${transaction.amount}`,
+        ).includes(needle);
       })
       .sort(
         (first, second) =>
@@ -272,8 +347,12 @@ const NhipCore = (() => {
     CATEGORIES,
     FUNDS,
     DEFAULT_FUND,
+    RECURRING_INTERVALS,
     fundId,
     categoriesFor,
+    budgetId,
+    budgetStatus,
+    recurringForMonth,
     pad,
     dateKey,
     parseDate,

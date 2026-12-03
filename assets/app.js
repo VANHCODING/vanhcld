@@ -1,7 +1,13 @@
 (() => {
   'use strict';
+  if (window.top !== window.self) {
+    const message = document.createElement('p');
+    message.textContent = 'Hãy mở Vanh Flow trong một tab riêng.';
+    document.body.replaceChildren(message);
+    return;
+  }
   const core = NhipCore;
-  const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
+  const MAX_BACKUP_BYTES = NhipBackup.MAX_BYTES;
   const lunar = NhipLunar;
   const $ = (selector) => document.querySelector(selector);
   const dayDialog = $('#dayDialog');
@@ -27,7 +33,11 @@
   let importData = null;
   let importToken = 0;
   let importBusy = false;
+  let encryptedImport = null;
   let transactionOffset = 0;
+  let budgetDate = '';
+  let budgetEdit = null;
+  let recurringEdit = null;
   const DAY_PAGE_SIZE = 20;
   const dayOffsets = { events: 0, money: 0 };
   const dateFormatters = new Map();
@@ -35,6 +45,10 @@
   let indexedData = null;
   let eventIndex = new Map();
   let transactionIndex = new Map();
+  let recurringMonths = new Map();
+  let postedIds = new Set();
+  let periodCache = null;
+  let filterCache = null;
   let toastTimer;
 
   function element(tag, className, text) {
@@ -100,6 +114,8 @@
     if (indexedData === data) return;
     eventIndex = new Map();
     transactionIndex = new Map();
+    recurringMonths = new Map();
+    postedIds = new Set(data.transactions.map(({ id }) => id));
     for (const [records, index] of [
       [data.events, eventIndex],
       [data.transactions, transactionIndex],
@@ -124,8 +140,30 @@
     ensureDateIndex();
     return transactionIndex.get(key) ?? [];
   };
+  function pendingOn(key) {
+    ensureDateIndex();
+    const prefix = key.slice(0, 7);
+    if (!recurringMonths.has(prefix)) {
+      const { year, month } = core.parseDate(key);
+      recurringMonths.set(prefix, core.recurringForMonth(data.recurring, year, month - 1, postedIds));
+    }
+    return recurringMonths.get(prefix).filter((item) => item.date === key);
+  }
   const periodMonth = () => (view === 'dashboard' && period === 'year' ? null : displayedMonth);
-  const periodData = () => core.periodTransactions(data.transactions, displayedYear, periodMonth());
+  function periodData() {
+    const source = data.transactions;
+    const year = displayedYear;
+    const month = periodMonth();
+    if (periodCache?.source !== source || periodCache.year !== year || periodCache.month !== month) {
+      periodCache = { source, year, month, records: core.periodTransactions(source, year, month) };
+    }
+    return periodCache.records;
+  }
+  const displayedMonthStart = () => `${displayedYear}-${core.pad(displayedMonth + 1)}-01`;
+  const fundName = (id) => core.FUNDS.find((fund) => fund.id === id)?.name;
+  const categoryName = (id) => core.CATEGORIES.find((category) => category.id === id)?.name;
+  const recordCount = (state) => state.events.length + state.transactions.length +
+    state.budgets.length + state.recurring.length;
   const newId = () =>
     globalThis.crypto?.randomUUID?.() ??
     `id_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
@@ -159,6 +197,16 @@
       );
     }
   }
+  function validateSave(next) {
+    const validated = core.validateData(next);
+    // Chừa chỗ cho metadata để bản xuất ra có thể nhập lại trong giới hạn tệp.
+    if (new Blob([JSON.stringify(validated, null, 2)]).size > MAX_BACKUP_BYTES - 512) {
+      throw new Error(
+        'Dữ liệu vượt giới hạn bản sao lưu 5 MB. Hãy xuất dữ liệu hiện tại và giảm bớt mục trước khi thêm mới.',
+      );
+    }
+    return validated;
+  }
   function commit(next, allowRecovery = false) {
     if (storageFault === 'corrupt' && !allowRecovery)
       throw new Error(
@@ -180,14 +228,8 @@
       render();
       throw new Error('Dữ liệu vừa thay đổi ở tab khác. Vui lòng kiểm tra và thực hiện lại.');
     }
-    const validated = core.validateData(next);
+    const validated = validateSave(next);
     const serialized = JSON.stringify(validated);
-    // Chừa chỗ cho metadata để mọi bản xuất ra đều nhập lại được trong giới hạn tệp.
-    if (new Blob([JSON.stringify(validated, null, 2)]).size > MAX_BACKUP_BYTES - 512) {
-      throw new Error(
-        'Dữ liệu vượt giới hạn bản sao lưu 5 MB. Hãy xuất dữ liệu hiện tại và giảm bớt mục trước khi thêm mới.',
-      );
-    }
     try {
       // Ghi thành công trước khi cập nhật giao diện: hết dung lượng không làm mất bản cũ.
       localStorage.setItem(core.STORAGE_KEY, serialized);
@@ -236,7 +278,7 @@
   }
   function renderFundBreakdown(funds, periodLabel) {
     $('#balanceAsOf').textContent =
-      `Tổng tiền của mỗi quỹ gồm số dư đầu kỳ và tiền thu trong ${periodLabel}.`;
+      `Số dư đến cuối ${periodLabel} đã tính các khoản thu, chi và chuyển quỹ.`;
     $('#fundBreakdown').replaceChildren(...funds.map(({ name, available, spent, amount }) => {
       const row = element('div', 'fund-breakdown-row');
       const amounts = element('dd', 'fund-amounts');
@@ -299,25 +341,30 @@
     const days = core.monthGrid(displayedYear, displayedMonth);
     const focusDate = days.includes(selectedDate) ? selectedDate : `${monthPrefix}-01`;
     const fragment = document.createDocumentFragment();
+    let monthEventCount = 0;
     days.forEach((key, index) => {
       const date = core.parseDate(key);
+      const inMonth = key.startsWith(monthPrefix);
+      const supported = date.year >= core.MIN_YEAR && date.year <= core.MAX_YEAR;
       const moon = lunar.toLunar(key);
       const holidays = lunar.holidays(key);
       const events = dayEvents(key);
+      if (inMonth) monthEventCount += events.length;
+      const planned = supported ? pendingOn(key) : [];
       const transactions = dayTransactions(key);
       const total = core.totals(transactions);
       const button = element(
         'button',
-        `day-cell${key.startsWith(monthPrefix) ? '' : ' outside-month'}${index % 7 === 6 ? ' sunday' : ''}${key === todayKey ? ' is-today' : ''}${key === selectedDate ? ' is-selected' : ''}`,
+        `day-cell${inMonth ? '' : ' outside-month'}${index % 7 === 6 ? ' sunday' : ''}${key === todayKey ? ' is-today' : ''}${key === selectedDate ? ' is-selected' : ''}`,
       );
       button.type = 'button';
       button.dataset.date = key;
       button.tabIndex = key === focusDate ? 0 : -1;
-      button.disabled = !core.supportedDate(key);
+      button.disabled = !supported;
       if (key === todayKey) button.setAttribute('aria-current', 'date');
       button.setAttribute(
         'aria-label',
-        `${dateLabel(key, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${moon ? `, âm lịch ${moon.day}/${moon.month}${moon.leap ? ' nhuận' : ''}` : ''}, ${events.length} sự kiện${holidays.length ? `, ${holidays.map((item) => item.title).join(', ')}` : ''}${total.count ? `, số dư ${core.currency(total.balance)}` : ''}`,
+        `${dateLabel(key, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${moon ? `, âm lịch ${moon.day}/${moon.month}${moon.leap ? ' nhuận' : ''}` : ''}, ${events.length} sự kiện${holidays.length ? `, ${holidays.map((item) => item.title).join(', ')}` : ''}${planned.length ? `, ${planned.length} khoản định kỳ` : ''}${total.count ? `, số dư ${core.currency(total.balance)}` : ''}`,
       );
       const row = element('div', 'date-row');
       row.append(element('span', 'solar-day', date.day));
@@ -337,39 +384,45 @@
       if (total.count)
         net.title = `Thu: ${core.currency(total.income)} · Chi: ${core.currency(total.expense)} · Dư: ${core.currency(total.balance)}`;
       const items = [
-        ...holidays.map((item) => ({
+        ...holidays.slice(0, 2).map((item) => ({
           title: item.title,
           className: 'holiday',
         })),
-        ...events.map((event) => ({
+        ...planned.slice(0, Math.max(0, 2 - holidays.length)).map((item) => ({ title: item.note, className: 'recurring' })),
+        ...events.slice(0, Math.max(0, 2 - holidays.length - planned.length)).map((event) => ({
           title: `${event.time ? `${event.time} ` : ''}${event.title}`,
           className: event.color,
         })),
       ];
+      const itemCount = holidays.length + planned.length + events.length;
       const list = element('div', 'day-items');
-      items.slice(0, 2).forEach((item) => {
+      items.forEach((item) => {
         const pill = element('span', `day-pill ${item.className}`);
         pill.title = item.title;
         pill.append(element('span', '', item.title));
         list.append(pill);
       });
       button.append(row, net, list);
-      if (items.length > 2)
-        button.append(element('span', 'day-more', `+${items.length - 2} mục khác`));
+      if (itemCount > 2)
+        button.append(element('span', 'day-more', `+${itemCount - 2} mục khác`));
       fragment.append(button);
     });
     grid.append(fragment);
-    $('#calendarCount').textContent =
-      `${data.events.filter((event) => event.date.startsWith(monthPrefix)).length} sự kiện trong tháng`;
+    $('#calendarCount').textContent = `${monthEventCount} sự kiện trong tháng`;
     renderUpcoming();
   }
   function renderUpcoming() {
     const prefix = `${displayedYear}-${core.pad(displayedMonth + 1)}`;
     const start = todayKey.startsWith(prefix) ? Number(todayKey.slice(-2)) : 1;
     const upcoming = [];
-    for (let day = start; day <= core.daysInMonth(displayedYear, displayedMonth); day++) {
+    let count = 0;
+    const lastDay = core.daysInMonth(displayedYear, displayedMonth);
+    for (let day = start; day <= lastDay; day++) {
       const key = `${prefix}-${core.pad(day)}`;
-      lunar.holidays(key).forEach((holiday) =>
+      const holidays = lunar.holidays(key);
+      const events = dayEvents(key);
+      count += holidays.length + events.length;
+      holidays.slice(0, 3 - upcoming.length).forEach((holiday) =>
         upcoming.push({
           date: key,
           title: holiday.title,
@@ -377,7 +430,7 @@
           holiday: true,
         }),
       );
-      dayEvents(key).forEach((event) =>
+      events.slice(0, 3 - upcoming.length).forEach((event) =>
         upcoming.push({
           date: key,
           title: event.title,
@@ -388,8 +441,8 @@
     }
     const list = $('#upcomingList');
     list.replaceChildren();
-    $('#upcomingCount').textContent = upcoming.length ? `${upcoming.length} dịp & sự kiện` : '';
-    upcoming.slice(0, 3).forEach((item) => {
+    $('#upcomingCount').textContent = count ? `${count} dịp & sự kiện` : '';
+    upcoming.forEach((item) => {
       const button = element('button', 'upcoming-list-item');
       button.type = 'button';
       const date = element('span', 'upcoming-date');
@@ -419,20 +472,36 @@
           'Chọn một ngày và thêm kế hoạch của riêng bạn.',
         ),
       );
-    const total = core.totals(
-      core.periodTransactions(data.transactions, displayedYear, displayedMonth),
-    );
+    const total = core.totals(periodData());
     $('#calendarInsight').textContent = total.count
       ? `Bạn đã ghi ${total.count} giao dịch trong tháng. Thu trừ chi trong tháng là ${core.currency(total.balance)}.`
       : 'Ghi lại thu chi mỗi ngày để hiểu hơn thói quen của bạn.';
   }
+  function fillCategoryFilter() {
+    const select = $('#categoryFilter');
+    const selected = select.value;
+    const type = $('#typeFilter').value;
+    const categories = type ? core.categoriesFor(type) : core.CATEGORIES;
+    select.disabled = type === 'transfer';
+    select.replaceChildren(
+      select.options[0],
+      ...categories.map(({ id, name }) => new Option(name, id)),
+    );
+    select.value = categories.some(({ id }) => id === selected) ? selected : '';
+  }
   function renderTransactions() {
     const records = periodData();
-    const transactions = core.filterTransactions(records, {
+    const filters = {
       query: $('#transactionSearch').value,
       type: $('#typeFilter').value,
       category: $('#categoryFilter').value,
-    });
+      fund: $('#fundFilter').value,
+    };
+    const signature = JSON.stringify(filters);
+    if (filterCache?.source !== records || filterCache.signature !== signature) {
+      filterCache = { source: records, signature, transactions: core.filterTransactions(records, filters) };
+    }
+    const { transactions } = filterCache;
     $('#transactionCount').textContent =
       `${transactions.length} giao dịch${transactions.length !== records.length ? ` / ${records.length} trong kỳ` : ' trong kỳ đã chọn'}`;
     const list = $('#transactionList');
@@ -459,7 +528,7 @@
           'receipt',
           records.length ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
           records.length
-            ? 'Thử đổi từ khóa, danh mục hoặc bộ lọc thu chi.'
+            ? 'Thử đổi từ khóa, loại giao dịch, danh mục hoặc quỹ.'
             : 'Ghi một khoản thu hoặc chi. Phần còn lại, Vanh Flow sẽ tính giúp bạn.',
           {
             label: records.length ? 'Xóa bộ lọc' : 'Ghi giao dịch đầu tiên',
@@ -468,12 +537,178 @@
                 $('#transactionSearch').value = '';
                 $('#typeFilter').value = '';
                 $('#categoryFilter').value = '';
+                $('#fundFilter').value = '';
+                fillCategoryFilter();
+                transactionOffset = 0;
                 renderTransactions();
               } else openDay(preferredDate(), 'money');
             },
           },
         ),
       );
+  }
+  function fillSelect(select, options, selected) {
+    select.replaceChildren(...options.map(({ id, name }) => new Option(name, id)));
+    if (options.some(({ id }) => id === selected)) select.value = selected;
+  }
+  const budgetName = ({ scope, key }) => scope === 'fund' ? fundName(key) : categoryName(key);
+  function planRow(title, detail) {
+    const row = element('div', 'plan-row');
+    const copy = element('div');
+    copy.append(element('strong', '', title), element('p', 'quiet-label', detail));
+    row.append(copy);
+    return row;
+  }
+  function planActions(label, edit, remove) {
+    const actions = element('div', 'row-actions');
+    actions.append(actionButton(`Sửa ${label}`, 'edit', edit), actionButton(`Xóa ${label}`, 'trash', remove));
+    return actions;
+  }
+  function renderPlanning() {
+    const date = displayedMonthStart();
+    $('#budgetPanel').hidden = periodMonth() === null;
+    $('#budgetPeriod').textContent = dateLabel(date, { month: 'long', year: 'numeric' });
+    const budgets = data.budgets.filter((budget) => budget.date === date);
+    const expenses = budgets.length ? periodData() : [];
+    const budgetRows = budgets.map((budget) => {
+      const name = budgetName(budget);
+      const { spent, remaining, percent } = core.budgetStatus(budget, expenses);
+      const status = remaining < 0 ? `Vượt ${core.currency(-remaining)}`
+        : remaining === 0 ? 'Đã chạm hạn mức'
+        : `${percent >= 80 ? 'Đã dùng ít nhất 80% · ' : ''}Còn ${core.currency(remaining)}`;
+      const row = planRow(name, `Đã chi ${core.currency(spent)} / ${core.currency(budget.amount)} · ${status}`);
+      const chart = element('progress');
+      chart.max = budget.amount;
+      chart.value = Math.min(budget.amount, spent);
+      chart.setAttribute('aria-label', `Mức sử dụng ngân sách ${name}`);
+      if (percent >= 80) row.dataset.limit = percent >= 100 ? 'full' : 'near';
+      row.append(planActions(`ngân sách ${name}`, () => openBudget(budget), () => deleteRecord('budgets', budget.id)), chart);
+      return row;
+    });
+    $('#budgetList').replaceChildren(...(budgetRows.length ? budgetRows :
+      [element('p', 'quiet-label', 'Chưa đặt ngân sách cho tháng này.')]));
+    const recurringRows = data.recurring.map((rule) => {
+      const type = rule.type === 'income' ? 'Thu' : 'Chi';
+      const cadence = core.RECURRING_INTERVALS.find(({ id }) => id === rule.interval).name;
+      const row = planRow(rule.note,
+        `${type} ${core.currency(rule.amount)} · ${fundName(rule.fund)} · ${cadence}, ngày ${Number(rule.date.slice(-2))}`);
+      row.append(planActions(`khoản định kỳ ${rule.note}`, () => openRecurring(rule),
+        () => deleteRecord('recurring', rule.id)));
+      return row;
+    });
+    $('#recurringList').replaceChildren(...(recurringRows.length ? recurringRows :
+      [element('p', 'quiet-label', 'Chưa có khoản thu chi định kỳ.')]));
+  }
+  function fillBudgetKey(selected) {
+    const fund = $('#budgetScope').value === 'fund';
+    $('#budgetKeyLabel').textContent = fund ? 'Quỹ' : 'Danh mục chi';
+    fillSelect($('#budgetKey'), fund ? core.FUNDS : core.categoriesFor('expense'), selected);
+  }
+  function openBudget(record = null) {
+    budgetEdit = record;
+    budgetDate = record?.date ?? displayedMonthStart();
+    $('#budgetForm').reset();
+    $('#budgetDialogHeading').textContent = record ? 'Sửa ngân sách' : 'Thêm ngân sách';
+    $('#budgetDialogPeriod').textContent = dateLabel(budgetDate, { month: 'long', year: 'numeric' });
+    $('#budgetScope').value = record?.scope ?? 'category';
+    fillBudgetKey(record?.key);
+    $('#budgetScope').disabled = $('#budgetKey').disabled = !!record;
+    $('#budgetAmount').value = record?.amount.toLocaleString('en-US') ?? '';
+    setError('#budgetError');
+    $('#budgetDialog').showModal();
+    (record ? $('#budgetAmount') : $('#budgetScope')).focus();
+  }
+  function saveBudget(event) {
+    event.preventDefault();
+    const scope = $('#budgetScope').value;
+    const key = $('#budgetKey').value;
+    const id = core.budgetId(budgetDate, scope, key);
+    const record = { id, date: budgetDate, scope, key, amount: core.parseAmount($('#budgetAmount').value) };
+    try {
+      const current = data.budgets.find((item) => item.id === id);
+      if (!budgetEdit && current) throw new Error('Đã có ngân sách cho mục này trong tháng. Hãy mở mục đó để sửa.');
+      if (budgetEdit && JSON.stringify(current) !== JSON.stringify(budgetEdit))
+        throw new Error('Ngân sách đã thay đổi ở tab khác. Hãy mở lại để chỉnh sửa.');
+      const budgets = current ? data.budgets.map((item) => item.id === id ? record : item) : [...data.budgets, record];
+      commit({ ...data, budgets });
+      $('#budgetDialog').close();
+      $('#addBudget').focus();
+      toast('Đã lưu ngân sách.');
+    } catch (error) {
+      setError('#budgetError', error.message);
+    }
+  }
+  function fillRecurringCategory(selected) {
+    fillSelect($('#recurringCategory'), core.categoriesFor($('#recurringType').value), selected);
+  }
+  function openRecurring(record = null) {
+    recurringEdit = record;
+    $('#recurringForm').reset();
+    $('#recurringDialogHeading').textContent = record ? 'Sửa khoản định kỳ' : 'Thêm khoản định kỳ';
+    $('#recurringDate').value = record?.date ?? preferredDate();
+    $('#recurringNote').value = record?.note ?? '';
+    $('#recurringType').value = record?.type ?? 'expense';
+    $('#recurringInterval').value = record?.interval ?? 1;
+    fillRecurringCategory(record?.category);
+    $('#recurringFund').value = record?.fund ?? core.DEFAULT_FUND;
+    $('#recurringAmount').value = record?.amount.toLocaleString('en-US') ?? '';
+    setError('#recurringError');
+    $('#recurringDialog').showModal();
+  }
+  function saveRecurring(event) {
+    event.preventDefault();
+    const record = {
+      id: recurringEdit?.id ?? newId(),
+      date: $('#recurringDate').value,
+      type: $('#recurringType').value,
+      interval: Number($('#recurringInterval').value),
+      category: $('#recurringCategory').value,
+      fund: $('#recurringFund').value,
+      amount: core.parseAmount($('#recurringAmount').value),
+      note: $('#recurringNote').value,
+    };
+    try {
+      const current = data.recurring.find((item) => item.id === record.id);
+      if (recurringEdit && JSON.stringify(current) !== JSON.stringify(recurringEdit))
+        throw new Error('Khoản định kỳ đã thay đổi ở tab khác. Hãy mở lại để chỉnh sửa.');
+      const recurring = recurringEdit
+        ? data.recurring.map((item) => item.id === record.id ? record : item)
+        : [...data.recurring, record];
+      commit({ ...data, recurring });
+      $('#recurringDialog').close();
+      $('#addRecurring').focus();
+      toast('Đã lưu khoản định kỳ.');
+    } catch (error) {
+      setError('#recurringError', error.message);
+    }
+  }
+  function postRecurring(id) {
+    const item = pendingOn(selectedDate).find((record) => record.id === id);
+    if (!item || item.date > todayKey) return;
+    try {
+      commit({ ...data, transactions: [...data.transactions, item] });
+      setDayTab('money', true);
+      toast('Đã ghi sổ khoản định kỳ.');
+    } catch (error) {
+      toast(error.message);
+    }
+  }
+  function renderDayRecurring() {
+    const pending = pendingOn(selectedDate);
+    $('#dayRecurring').hidden = !pending.length;
+    $('#dayRecurringList').replaceChildren(...pending.map((item) => {
+      const type = item.type === 'income' ? 'Thu' : 'Chi';
+      const future = item.date > todayKey;
+      const row = planRow(item.note, `${type} ${core.currency(item.amount)} · ${fundName(item.fund)}${future ? ' · Chưa đến ngày' : ''}`);
+      if (!future) {
+        const action = element('button', 'button small', 'Ghi sổ');
+        action.type = 'button';
+        action.setAttribute('aria-label', `Ghi sổ ${item.note}`);
+        action.addEventListener('click', () => postRecurring(item.id));
+        row.append(action);
+      }
+      return row;
+    }));
   }
   function render() {
     const dashboard = view === 'dashboard';
@@ -528,6 +763,7 @@
         period === 'year' ? null : displayedMonth,
       );
       renderTransactions();
+      renderPlanning();
     } else renderCalendar();
     if (dayDialog.open) renderDay();
     setTheme();
@@ -543,7 +779,7 @@
   }
   function fingerprint(form) {
     return JSON.stringify(
-      [...form.querySelectorAll('input,select,textarea')].map((input) => [
+      [...form.querySelectorAll(':is(input,select,textarea):not(:disabled)')].map((input) => [
         input.id || input.name,
         input.value,
         input.type === 'radio' ? input.checked : null,
@@ -593,14 +829,25 @@
   }
   function fillMoneyCategories(type, selected, legacyCategory) {
     const select = $('#category');
+    const transfer = type === 'transfer';
+    select.hidden = select.disabled = transfer;
+    $('#categoryLabel').hidden = transfer;
+    $('#transactionToFund').hidden = $('#transactionToFund').disabled = !transfer;
+    $('#transactionToFundLabel').hidden = !transfer;
+    $('#transactionFundLabel').textContent =
+      transfer ? 'Từ quỹ' : type === 'income' ? 'Thu vào quỹ' : 'Chi từ quỹ';
+    if (transfer) {
+      const from = $('#transactionFund').value;
+      if ($('#transactionToFund').value === from)
+        $('#transactionToFund').value = core.FUNDS.find(({ id }) => id !== from).id;
+      return;
+    }
     const categories = core.categoriesFor(type);
     if (legacyCategory && !categories.some(({ id }) => id === legacyCategory)) {
       categories.push(core.CATEGORIES.find(({ id }) => id === legacyCategory));
     }
-    select.replaceChildren(...categories.map(({ id, name }) => new Option(name, id)));
-    if (categories.some(({ id }) => id === selected)) select.value = selected;
+    fillSelect(select, categories, selected);
     $('#categoryLabel').textContent = type === 'income' ? 'Nguồn thu' : 'Mục chi';
-    $('#transactionFundLabel').textContent = type === 'income' ? 'Thu vào quỹ' : 'Chi từ quỹ';
   }
   function resetMoneyForm() {
     $('#moneyForm').reset();
@@ -674,8 +921,12 @@
     return row;
   }
   function transactionRow(transaction) {
-    const category = core.CATEGORIES.find((item) => item.id === transaction.category);
-    const fund = core.FUNDS.find(({ id }) => id === core.fundId(transaction));
+    const transfer = transaction.type === 'transfer';
+    const category = transfer
+      ? { icon: 'right', name: 'Chuyển quỹ' }
+      : core.CATEGORIES.find((item) => item.id === transaction.category);
+    const fund = fundName(core.fundId(transaction));
+    const fundLabel = transfer ? `${fund} → ${fundName(transaction.toFund)}` : fund;
     const row = element('div', 'transaction-row');
     const categoryIcon = element('span', 'category-icon');
     categoryIcon.append(icon(category.icon));
@@ -687,13 +938,13 @@
       element(
         'p',
         '',
-        `${category.name} · ${fund.name} · ${dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
+        `${category.name} · ${fundLabel} · ${dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
       ),
     );
     const amount = element(
       'strong',
-      `transaction-amount ${transaction.type === 'income' ? 'income-text' : 'expense-text'}`,
-      `${transaction.type === 'income' ? '+' : '-'}${core.currency(transaction.amount)}`,
+      `transaction-amount ${transfer ? 'transfer-text' : `${transaction.type}-text`}`,
+      `${transfer ? '' : transaction.type === 'income' ? '+' : '-'}${core.currency(transaction.amount)}`,
     );
     const actions = element('div', 'row-actions');
     actions.append(
@@ -783,6 +1034,7 @@
     });
     const events = dayEvents(selectedDate);
     const transactions = dayTransactions(selectedDate);
+    renderDayRecurring();
     $('#dayEventCount').textContent = events.length;
     $('#dayMoneyCount').textContent = transactions.length;
     renderDayList('events', events, eventRow);
@@ -825,8 +1077,9 @@
     moneyEdit = id;
     moneySnapshot = JSON.stringify(transaction);
     $('#amount').value = transaction.amount.toLocaleString('en-US');
-    fillMoneyCategories(transaction.type, transaction.category, transaction.category);
     $('#transactionFund').value = core.fundId(transaction);
+    if (transaction.type === 'transfer') $('#transactionToFund').value = transaction.toFund;
+    fillMoneyCategories(transaction.type, transaction.category, transaction.category);
     $('#transactionNote').value = transaction.note;
     document.querySelector(`input[name="transactionType"][value="${transaction.type}"]`).checked =
       true;
@@ -840,10 +1093,16 @@
     const record = data[collection].find((item) => item.id === id);
     if (!record) return;
     const snapshot = JSON.stringify(record);
+    const planning = collection === 'budgets' || collection === 'recurring';
+    const subject = { events: 'sự kiện', transactions: 'giao dịch', budgets: 'ngân sách', recurring: 'khoản định kỳ' }[collection];
+    const name = collection === 'budgets' ? budgetName(record)
+      : record.title || record.note || categoryName(record.category) || 'Khoản chuyển quỹ';
     if (
       !(await ask(
-        collection === 'events' ? 'Xóa sự kiện này?' : 'Xóa giao dịch này?',
-        `${record.title || record.note || core.CATEGORIES.find((item) => item.id === record.category)?.name} sẽ bị xóa khỏi thiết bị. Thao tác này không thể hoàn tác.`,
+        `Xóa ${subject} này?`,
+        collection === 'recurring'
+          ? `Lịch lặp của ${name} sẽ bị xóa. Các lần đã ghi sổ vẫn có trong lịch sử.`
+          : `${name} sẽ bị xóa khỏi thiết bị. Thao tác này không thể hoàn tác.`,
       ))
     )
       return;
@@ -856,6 +1115,7 @@
       });
       if (eventEdit === id && collection === 'events') resetEventForm();
       if (moneyEdit === id && collection === 'transactions') resetMoneyForm();
+      if (planning) $(collection === 'budgets' ? '#addBudget' : '#addRecurring').focus();
       toast('Đã xóa và lưu thay đổi.');
     } catch (error) {
       toast(error.message);
@@ -909,12 +1169,13 @@
         JSON.stringify(data.transactions.find((item) => item.id === moneyEdit)) !== moneySnapshot
       )
         throw new Error('Giao dịch đã thay đổi ở tab khác. Hãy hủy chỉnh sửa và mở lại.');
+      const type = $('input[name="transactionType"]:checked').value;
       const record = {
         id: moneyEdit || newId(),
         date: selectedDate,
-        type: $('input[name="transactionType"]:checked').value,
+        type,
         amount,
-        category: $('#category').value,
+        ...(type === 'transfer' ? { toFund: $('#transactionToFund').value } : { category: $('#category').value }),
         fund: $('#transactionFund').value,
         note: $('#transactionNote').value,
       };
@@ -931,15 +1192,14 @@
       setError('#moneyError', error.message);
     }
   }
-  function formatAmount() {
-    const input = $('#amount');
+  function formatAmount(input, errorSelector) {
     const raw = input.value;
     input.removeAttribute('aria-invalid');
-    setError('#moneyError');
+    setError(errorSelector);
     if (!/^[\d,]*$/.test(raw)) {
       input.setAttribute('aria-invalid', 'true');
       setError(
-        '#moneyError',
+        errorSelector,
         'Chỉ nhập chữ số nguyên dương. Không dùng dấu âm, dấu chấm, chữ hoặc số thập phân.',
       );
       return;
@@ -957,6 +1217,16 @@
     }
     input.setSelectionRange(caret, caret);
   }
+  function skipAmountSeparator(event) {
+    const input = event.currentTarget;
+    const caret = input.selectionStart;
+    if (event.ctrlKey || event.metaKey || event.altKey || caret !== input.selectionEnd) return;
+    if (event.key === 'Delete' && input.value[caret] === ',') {
+      input.setSelectionRange(caret + 1, caret + 1);
+    } else if (event.key === 'Backspace' && input.value[caret - 1] === ',') {
+      input.setSelectionRange(caret - 1, caret - 1);
+    }
+  }
 
   function downloadJson(content, filename) {
     const url = URL.createObjectURL(
@@ -970,6 +1240,22 @@
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }
+  function backupSnapshot() {
+    const now = new Date();
+    const timestamp = now.toISOString();
+    return {
+      data: { ...data, meta: { ...data.meta, lastBackupAt: timestamp }, exportedAt: timestamp },
+      filename: `vanh-flow-backup-${core.dateKey(now)}-${core.pad(now.getHours())}${core.pad(now.getMinutes())}`,
+    };
+  }
+  function recordBackup(backup, baseline) {
+    try {
+      if (baseline === loadedRaw) commit(backup);
+      toast('Đã tạo tệp sao lưu. Hãy giữ tệp ở nơi an toàn.');
+    } catch (error) {
+      toast(`Đã tạo tệp sao lưu, nhưng chưa lưu được mốc sao lưu. ${error.message}`);
+    }
+  }
   function exportBackup() {
     loadData();
     render();
@@ -978,22 +1264,55 @@
       toast('Đã xuất dữ liệu gốc chưa xử lý. Hãy giữ tệp này để phục hồi.');
       return;
     }
-    const now = new Date();
-    const backup = {
-      ...data,
-      meta: { ...data.meta, lastBackupAt: now.toISOString() },
-      exportedAt: now.toISOString(),
-    };
-    downloadJson(
-      JSON.stringify(backup, null, 2),
-      `vanh-flow-backup-${core.dateKey(now)}-${core.pad(now.getHours())}${core.pad(now.getMinutes())}.json`,
-    );
-    try {
-      commit(backup);
-      toast('Đã tạo tệp sao lưu. Hãy giữ tệp ở nơi an toàn.');
-    } catch (error) {
-      toast(`Đã tạo tệp sao lưu, nhưng chưa lưu được mốc sao lưu. ${error.message}`);
+    const snapshot = backupSnapshot();
+    downloadJson(JSON.stringify(snapshot.data, null, 2), `${snapshot.filename}.json`);
+    recordBackup(snapshot.data, loadedRaw);
+  }
+  async function exportEncryptedBackup(event) {
+    event.preventDefault();
+    const submit = $('#confirmEncryptedExport');
+    if (submit.disabled) return;
+    const password = $('#backupPassword').value;
+    setError('#encryptedBackupError');
+    if (password.length < 12 || password !== $('#backupPasswordConfirm').value) {
+      setError('#encryptedBackupError', 'Hãy nhập cùng một mật khẩu có ít nhất 12 ký tự ở hai ô.');
+      return;
     }
+    const cancel = $('#encryptedBackupForm [data-close]');
+    submit.disabled = cancel.disabled = true;
+    try {
+      loadData();
+      if (storageFault) throw new Error('Hãy khôi phục quyền truy cập dữ liệu đã lưu trước khi sao lưu mã hóa.');
+      const baseline = loadedRaw;
+      const snapshot = backupSnapshot();
+      const encrypted = await NhipBackup.encrypt(JSON.stringify(snapshot.data, null, 2), password);
+      downloadJson(encrypted, `${snapshot.filename}.vflow`);
+      recordBackup(snapshot.data, baseline);
+      $('#encryptedBackupDialog').close();
+    } catch (error) {
+      setError('#encryptedBackupError', error.message);
+    } finally {
+      submit.disabled = cancel.disabled = false;
+    }
+  }
+  function resetUnlockBackup() {
+    encryptedImport = null;
+    $('#unlockPassword').value = '';
+    $('#unlockBackupForm').hidden = true;
+    $('#unlockBackup').disabled = false;
+  }
+  function previewImport(parsed, filename) {
+    importData = core.validateData(parsed);
+    $('#importFileName').textContent = filename;
+    const counts = [
+      `${importData.events.length} sự kiện`,
+      `${importData.transactions.length} giao dịch`,
+    ];
+    if (importData.budgets.length) counts.push(`${importData.budgets.length} ngân sách`);
+    if (importData.recurring.length) counts.push(`${importData.recurring.length} khoản định kỳ`);
+    $('#importSummary').textContent = counts.join(' · ');
+    $('#importPreview').hidden = false;
+    $('#confirmImport').disabled = false;
   }
   function openImport() {
     importToken++;
@@ -1001,6 +1320,7 @@
     $('#importFile').value = '';
     $('#importPreview').hidden = true;
     $('#confirmImport').disabled = true;
+    resetUnlockBackup();
     setError('#importError');
     const mergeRadio = $('input[name="importMode"][value="merge"]');
     mergeRadio.disabled = storageFault === 'corrupt';
@@ -1014,11 +1334,15 @@
     importData = null;
     $('#importPreview').hidden = true;
     $('#confirmImport').disabled = true;
+    resetUnlockBackup();
     setError('#importError');
     if (!file) return;
     try {
-      if (!/\.json$/i.test(file.name)) throw new Error('Hãy chọn tệp có phần mở rộng .json.');
-      if (file.size > MAX_BACKUP_BYTES) throw new Error('Tệp vượt quá giới hạn 5 MB.');
+      const encrypted = /\.vflow$/i.test(file.name);
+      if (!encrypted && !/\.json$/i.test(file.name))
+        throw new Error('Hãy chọn tệp .json hoặc .vflow.');
+      if (file.size > (encrypted ? NhipBackup.MAX_FILE_BYTES : MAX_BACKUP_BYTES))
+        throw new Error(encrypted ? 'Tệp mã hóa vượt quá kích thước cho phép.' : 'Tệp vượt quá giới hạn 5 MB.');
       const content = await file.text();
       if (token !== importToken) return;
       let parsed;
@@ -1027,14 +1351,37 @@
       } catch {
         throw new Error('Nội dung JSON không hợp lệ. Hãy chọn bản sao lưu được xuất từ Vanh Flow hoặc Nhịp trước đây.');
       }
-      importData = core.validateData(parsed);
-      $('#importFileName').textContent = file.name;
-      $('#importSummary').textContent =
-        `${importData.events.length} sự kiện · ${importData.transactions.length} giao dịch hợp lệ`;
-      $('#importPreview').hidden = false;
-      $('#confirmImport').disabled = false;
+      if (encrypted) {
+        encryptedImport = NhipBackup.readEnvelope(parsed);
+        $('#unlockBackupForm').hidden = false;
+        $('#unlockPassword').focus();
+      } else {
+        previewImport(parsed, file.name);
+      }
     } catch (error) {
       if (token === importToken) setError('#importError', error.message);
+    }
+  }
+  async function unlockImport(event) {
+    event.preventDefault();
+    if (!encryptedImport || $('#unlockBackup').disabled) return;
+    const token = importToken;
+    const filename = $('#importFile').files[0].name;
+    $('#unlockBackup').disabled = true;
+    setError('#importError');
+    try {
+      const plain = await NhipBackup.decrypt(encryptedImport, $('#unlockPassword').value);
+      if (token !== importToken || !$('#importDialog').open) return;
+      previewImport(JSON.parse(plain), filename);
+      resetUnlockBackup();
+      $('#confirmImport').focus();
+    } catch (error) {
+      if (token === importToken && $('#importDialog').open) setError('#importError', error.message);
+    } finally {
+      if (token === importToken) {
+        $('#unlockPassword').value = '';
+        $('#unlockBackup').disabled = false;
+      }
     }
   }
   async function confirmImport() {
@@ -1048,12 +1395,12 @@
     try {
       if (
         replace &&
-        (data.events.length || data.transactions.length || storageFault === 'corrupt')
+        (recordCount(data) || storageFault === 'corrupt')
       ) {
         if (
           !(await ask(
             'Thay thế toàn bộ dữ liệu?',
-            'Sự kiện và giao dịch hiện tại sẽ được thay bằng tệp đã chọn. Hãy chắc chắn bạn đã xuất bản sao lưu cần giữ.',
+            'Lịch, giao dịch, ngân sách và khoản định kỳ hiện tại sẽ được thay bằng tệp đã chọn. Hãy xuất bản sao lưu cần giữ trước khi tiếp tục.',
             'Thay thế dữ liệu',
           ))
         )
@@ -1064,14 +1411,14 @@
         throw new Error(
           'Dữ liệu đã thay đổi trong lúc chờ xác nhận. Hãy kiểm tra và xác nhận lại trước khi thay thế.',
         );
-      const before = data.events.length + data.transactions.length;
+      const before = recordCount(data);
       const next = core.mergeData(data, incoming, replace);
-      const added = next.events.length + next.transactions.length - before;
+      const added = recordCount(next) - before;
       commit(next, replace);
       $('#importDialog').close();
       toast(
         replace
-          ? `Đã khôi phục ${next.events.length} sự kiện và ${next.transactions.length} giao dịch.`
+          ? `Đã khôi phục ${recordCount(next)} mục từ tệp sao lưu.`
           : `Đã gộp ${added} mục mới; các mục trùng ID được giữ nguyên.`,
       );
     } catch (error) {
@@ -1150,8 +1497,20 @@
       option.value = year;
       $('#yearSelect').append(option);
     }
-    for (const { id, name } of core.CATEGORIES) $('#categoryFilter').add(new Option(name, id));
-    for (const { id, name } of core.FUNDS) $('#transactionFund').add(new Option(name, id));
+    fillCategoryFilter();
+    for (const { id, name } of core.FUNDS) {
+      $('#transactionFund').add(new Option(name, id));
+      $('#transactionToFund').add(new Option(name, id));
+      $('#recurringFund').add(new Option(name, id));
+      $('#fundFilter').add(new Option(name, id));
+    }
+    $('#addBudget').addEventListener('click', () => openBudget());
+    $('#budgetScope').addEventListener('change', () => fillBudgetKey());
+    $('#budgetForm').addEventListener('submit', saveBudget);
+    $('#addRecurring').addEventListener('click', () => openRecurring());
+    fillSelect($('#recurringInterval'), core.RECURRING_INTERVALS);
+    $('#recurringType').addEventListener('change', () => fillRecurringCategory());
+    $('#recurringForm').addEventListener('submit', saveRecurring);
     const summaryToggles = document.querySelectorAll('.summary-toggle');
     summaryToggles.forEach((toggle) => toggle.addEventListener('click', () => {
       const open = toggle.getAttribute('aria-expanded') === 'false';
@@ -1250,7 +1609,11 @@
     });
     $('#eventForm').addEventListener('submit', saveEvent);
     $('#moneyForm').addEventListener('submit', saveMoney);
-    $('#amount').addEventListener('input', formatAmount);
+    for (const [id, error] of [['#amount', '#moneyError'], ['#budgetAmount', '#budgetError'],
+      ['#recurringAmount', '#recurringError']]) {
+      $(id).addEventListener('input', (event) => formatAmount(event.currentTarget, error));
+      $(id).addEventListener('keydown', skipAmountSeparator);
+    }
     $('#cancelEventEdit').addEventListener('click', async () => {
       if (!hasDraft() || (await discardDraft())) resetEventForm();
     });
@@ -1262,8 +1625,13 @@
         if (input.checked) fillMoneyCategories(input.value, $('#category').value);
       }),
     );
-    ['#transactionSearch', '#typeFilter', '#categoryFilter'].forEach((id) =>
+    $('#transactionFund').addEventListener('change', () => {
+      const type = $('input[name="transactionType"]:checked').value;
+      if (type === 'transfer') fillMoneyCategories(type);
+    });
+    ['#transactionSearch', '#typeFilter', '#categoryFilter', '#fundFilter'].forEach((id) =>
       $(id).addEventListener(id === '#transactionSearch' ? 'input' : 'change', () => {
+        if (id === '#typeFilter') fillCategoryFilter();
         transactionOffset = 0;
         renderTransactions();
       }),
@@ -1301,12 +1669,25 @@
     );
     $('#importButton').addEventListener('click', openImport);
     $('#importFile').addEventListener('change', readImportFile);
+    $('#unlockBackupForm').addEventListener('submit', unlockImport);
     $('#confirmImport').addEventListener('click', confirmImport);
     $('#importDialog').addEventListener('close', () => {
       importToken++;
       importData = null;
+      resetUnlockBackup();
     });
     $('#helpButton').addEventListener('click', () => $('#helpDialog').showModal());
+    $('#openEncryptedBackup').addEventListener('click', () => {
+      $('#helpDialog').close();
+      setError('#encryptedBackupError', NhipBackup.supported() ? '' :
+        'Hãy mở web qua HTTPS hoặc localhost để dùng tệp mã hóa.');
+      $('#encryptedBackupDialog').showModal();
+    });
+    $('#encryptedBackupForm').addEventListener('submit', exportEncryptedBackup);
+    $('#encryptedBackupDialog').addEventListener('cancel', (event) => {
+      if ($('#confirmEncryptedExport').disabled) event.preventDefault();
+    });
+    $('#encryptedBackupDialog').addEventListener('close', () => $('#encryptedBackupForm').reset());
     document
       .querySelectorAll('[data-close]')
       .forEach((button) =>
