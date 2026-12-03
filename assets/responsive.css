@@ -94,6 +94,7 @@
     width: 100%;
     height: auto;
     min-height: 0;
+    overflow: visible;
     display: grid;
     grid-template-columns: 1fr auto;
     border-right: 0;
@@ -491,21 +492,24 @@
   .cashflow-chart {
     height: 175px;
   }
-  .transaction-filters {
-    flex-wrap: wrap;
+  .transaction-filters,
+  .transaction-search-row,
+  .transaction-filter-row,
+  .transaction-range {
     gap: 8px;
   }
-  .search-field {
-    flex-basis: 100%;
+  .transaction-search-row {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .transaction-filters select {
-    width: calc(50% - 4px);
-    max-width: none;
+  .transaction-filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .transaction-range {
+    grid-template-columns: 62px minmax(0, 1fr);
+  }
+  .transaction-filters select,
+  .transaction-filter-row button {
     min-height: 37px;
-    font-size: 10px;
-  }
-  #fundFilter {
-    width: 100%;
   }
   .type-options {
     gap: 5px;
@@ -572,7 +576,40 @@
     font-size: 9px;
   }
 }
+@media (max-width: 520px) {
+  #categoryFilter {
+    grid-column: 1 / -1;
+  }
+  #resetTransactionFilters {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+  .transactions-panel .transaction-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 3px 9px;
+  }
+  .transactions-panel .transaction-description {
+    grid-column: 2 / -1;
+    min-width: 0;
+  }
+  .transactions-panel .transaction-description strong {
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .transactions-panel .transaction-description p {
+    font-size: 10px;
+  }
+  .transactions-panel .transaction-amount {
+    grid-column: 2;
+    font-size: 12px;
+  }
+}
 @media (max-width: 380px) {
+  .transaction-filter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .summary-item {
     padding: 0 9px;
   }

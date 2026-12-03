@@ -150,14 +150,13 @@
     return recurringMonths.get(prefix).filter((item) => item.date === key);
   }
   const periodMonth = () => (view === 'dashboard' && period === 'year' ? null : displayedMonth);
-  function periodData() {
+  function periodData(month = periodMonth()) {
     const source = data.transactions;
-    const year = displayedYear;
-    const month = periodMonth();
-    if (periodCache?.source !== source || periodCache.year !== year || periodCache.month !== month) {
-      periodCache = { source, year, month, records: core.periodTransactions(source, year, month) };
-    }
-    return periodCache.records;
+    if (periodCache?.source !== source) periodCache = { source, records: new Map() };
+    const key = `${displayedYear}/${month ?? 'year'}`;
+    const records = periodCache.records;
+    if (!records.has(key)) records.set(key, core.periodTransactions(source, displayedYear, month));
+    return records.get(key);
   }
   const displayedMonthStart = () => `${displayedYear}-${core.pad(displayedMonth + 1)}-01`;
   const fundName = (id) => core.FUNDS.find((fund) => fund.id === id)?.name;
@@ -490,20 +489,49 @@
     select.value = categories.some(({ id }) => id === selected) ? selected : '';
   }
   function renderTransactions() {
-    const records = periodData();
+    const scope = $('#transactionScope').value;
+    const custom = scope === 'range';
+    const year = scope === 'year' || (!scope && periodMonth() === null);
+    const from = custom ? $('#transactionFrom').value : '';
+    const to = custom ? $('#transactionTo').value : '';
+    const invalidDate = [from, to].some((date) => date && !core.supportedDate(date));
+    const reversed = !!(from && to && from > to);
+    const invalidRange = invalidDate || reversed;
+    $('#transactionRange').hidden = !custom;
+    $('#transactionYearOption').textContent = `Cả năm ${displayedYear}`;
+    for (const [selector, date] of [['#transactionFrom', from], ['#transactionTo', to]]) {
+      $(selector).setAttribute('aria-invalid', String(reversed || !!(date && !core.supportedDate(date))));
+    }
+    setError('#transactionRangeError', invalidDate ? 'Chọn ngày trong giai đoạn 2020–2050.'
+      : reversed ? 'Ngày bắt đầu phải trước hoặc cùng ngày kết thúc.' : '');
+    const records = scope === 'all' || custom ? data.transactions : periodData(year ? null : displayedMonth);
     const filters = {
-      query: $('#transactionSearch').value,
+      query: $('#transactionSearch').value.trim(),
       type: $('#typeFilter').value,
       category: $('#categoryFilter').value,
       fund: $('#fundFilter').value,
     };
-    const signature = JSON.stringify(filters);
+    const active = !!(scope || Object.values(filters).some(Boolean));
+    $('#resetTransactionFilters').disabled = !active;
+    const signature = JSON.stringify([filters, from, to]);
     if (filterCache?.source !== records || filterCache.signature !== signature) {
-      filterCache = { source: records, signature, transactions: core.filterTransactions(records, filters) };
+      let scoped = records;
+      if (invalidRange) scoped = [];
+      else if (from || to) scoped = records.filter(({ date }) => (!from || from <= date) && (!to || date <= to));
+      filterCache = {
+        source: records,
+        signature,
+        total: scoped.length,
+        transactions: core.filterTransactions(scoped, filters),
+      };
     }
-    const { transactions } = filterCache;
+    const { transactions, total } = filterCache;
+    const label = scope === 'all' ? 'Toàn bộ lịch sử'
+      : custom ? 'Khoảng ngày đã chọn'
+      : year ? `Năm ${displayedYear}` : `Tháng ${displayedMonth + 1}/${displayedYear}`;
     $('#transactionCount').textContent =
-      `${transactions.length} giao dịch${transactions.length !== records.length ? ` / ${records.length} trong kỳ` : ' trong kỳ đã chọn'}`;
+      invalidRange ? label
+        : `${transactions.length}${transactions.length !== total ? ` / ${total}` : ''} giao dịch · ${label}`;
     const list = $('#transactionList');
     transactionOffset = Math.max(
       0,
@@ -522,27 +550,17 @@
     $('#transactionPageStatus').textContent = transactions.length
       ? `${transactionOffset + 1}–${Math.min(transactionOffset + DAY_PAGE_SIZE, transactions.length)} / ${transactions.length}`
       : '0 / 0';
-    if (!transactions.length)
+    if (!transactions.length && !invalidRange)
       list.append(
         emptyState(
           'receipt',
-          records.length ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
-          records.length
-            ? 'Thử đổi từ khóa, loại giao dịch, danh mục hoặc quỹ.'
+          active ? 'Không có giao dịch phù hợp.' : 'Chưa có giao dịch trong kỳ này.',
+          active
+            ? 'Thử đổi phạm vi thời gian hoặc điều chỉnh bộ lọc.'
             : 'Ghi một khoản thu hoặc chi. Phần còn lại, Vanh Flow sẽ tính giúp bạn.',
-          {
-            label: records.length ? 'Xóa bộ lọc' : 'Ghi giao dịch đầu tiên',
-            handler: () => {
-              if (records.length) {
-                $('#transactionSearch').value = '';
-                $('#typeFilter').value = '';
-                $('#categoryFilter').value = '';
-                $('#fundFilter').value = '';
-                fillCategoryFilter();
-                transactionOffset = 0;
-                renderTransactions();
-              } else openDay(preferredDate(), 'money');
-            },
+          active ? undefined : {
+            label: 'Ghi giao dịch đầu tiên',
+            handler: () => openDay(preferredDate(), 'money'),
           },
         ),
       );
@@ -885,9 +903,11 @@
       dayOffsets.money = 0;
     }
     selectedDate = key;
-    const date = core.parseDate(key);
-    displayedYear = date.year;
-    displayedMonth = date.month - 1;
+    if (view === 'calendar') {
+      const date = core.parseDate(key);
+      displayedYear = date.year;
+      displayedMonth = date.month - 1;
+    }
     resetEventForm();
     resetMoneyForm();
     setDayTab(tab);
@@ -1629,13 +1649,22 @@
       const type = $('input[name="transactionType"]:checked').value;
       if (type === 'transfer') fillMoneyCategories(type);
     });
-    ['#transactionSearch', '#typeFilter', '#categoryFilter', '#fundFilter'].forEach((id) =>
+    const transactionControls = ['#transactionSearch', '#typeFilter', '#categoryFilter', '#fundFilter',
+      '#transactionScope', '#transactionFrom', '#transactionTo'];
+    transactionControls.forEach((id) =>
       $(id).addEventListener(id === '#transactionSearch' ? 'input' : 'change', () => {
         if (id === '#typeFilter') fillCategoryFilter();
         transactionOffset = 0;
         renderTransactions();
       }),
     );
+    $('#resetTransactionFilters').addEventListener('click', () => {
+      for (const id of transactionControls) $(id).value = '';
+      fillCategoryFilter();
+      transactionOffset = 0;
+      renderTransactions();
+      $('#transactionScope').focus();
+    });
     for (const [selector, delta] of [
       ['#previousTransactions', -1],
       ['#loadMore', 1],

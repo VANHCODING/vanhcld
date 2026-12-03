@@ -184,7 +184,7 @@ svg {
   position: sticky;
   top: 0;
   height: 100vh;
-  min-height: 650px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding: 32px 20px 18px;
@@ -271,6 +271,7 @@ svg {
 }
 .today-note {
   position: relative;
+  flex-shrink: 0;
   isolation: isolate;
   margin: 35px 8px 20px;
   padding: 18px 16px;

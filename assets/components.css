@@ -203,30 +203,53 @@
   margin-top: 12px;
 }
 .transaction-filters {
-  display: flex;
+  display: grid;
   gap: 10px;
   margin: 21px 0 12px;
 }
+.transaction-search-row,
+.transaction-filter-row,
+.transaction-range {
+  display: grid;
+  gap: 10px;
+  align-items: center;
+}
+.transaction-search-row {
+  grid-template-columns: minmax(0, 1fr) minmax(155px, auto);
+}
+.transaction-filter-row {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+.transaction-range {
+  grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+  font-size: 11px;
+}
+.transaction-range input {
+  min-width: 0;
+}
+.transaction-range .form-error {
+  grid-column: 1 / -1;
+  margin: 0;
+}
 .search-field {
   position: relative;
-  flex: 1;
-  min-width: 100px;
+  min-width: 0;
 }
 .search-field > .icon {
   position: absolute;
   left: 12px;
-  top: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   width: 16px;
   height: 16px;
   color: var(--muted);
+  pointer-events: none;
 }
 .search-field input {
   padding-left: 36px;
 }
 .transaction-filters select {
-  width: auto;
-  max-width: 175px;
-  font-size: 10px;
+  min-width: 0;
 }
 .transaction-row {
   display: flex;

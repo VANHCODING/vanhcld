@@ -358,34 +358,52 @@
             <div class="section-heading">
               <div>
                 <h2>Lịch sử giao dịch</h2>
-                <p id="transactionCount" class="quiet-label"></p>
+                <p id="transactionCount" class="quiet-label" aria-live="polite"></p>
               </div>
               <button type="button" id="addTransaction" class="button small">
                 <svg class="icon"><use href="#i-plus" /></svg>Ghi thu chi
               </button>
             </div>
             <div class="transaction-filters">
-              <label class="search-field"
-                ><svg class="icon"><use href="#i-search" /></svg
-                ><input
-                  type="search"
-                  id="transactionSearch"
-                  placeholder="Tìm ghi chú, danh mục, ngày…"
-                  aria-label="Tìm giao dịch"
-                  maxlength="250" ></label
-              ><label class="sr-only" for="typeFilter">Loại giao dịch</label
-              ><select id="typeFilter">
-                <option value="">Tất cả giao dịch</option>
-                <option value="income">Chỉ thu nhập</option>
-                <option value="expense">Chỉ chi tiêu</option>
-                <option value="transfer">Chỉ chuyển quỹ</option></select
-              ><label class="sr-only" for="categoryFilter">Lọc danh mục</label
-              ><select id="categoryFilter">
-                <option value="">Tất cả danh mục</option>
-              </select><label class="sr-only" for="fundFilter">Lọc theo quỹ</label>
-              <select id="fundFilter">
-                <option value="">Tất cả quỹ</option>
-              </select>
+              <div class="transaction-search-row">
+                <label class="search-field">
+                  <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+                  <input type="search" id="transactionSearch" placeholder="Tìm giao dịch…"
+                    aria-label="Tìm giao dịch theo ghi chú, danh mục, quỹ, ngày hoặc số tiền" maxlength="250" autocomplete="off">
+                </label>
+                <label class="sr-only" for="transactionScope">Phạm vi lịch sử giao dịch</label>
+                <select id="transactionScope">
+                  <option value="">Kỳ đang xem</option>
+                  <option value="year" id="transactionYearOption">Cả năm đang xem</option>
+                  <option value="all">Toàn bộ lịch sử</option>
+                  <option value="range">Khoảng ngày</option>
+                </select>
+              </div>
+              <div class="transaction-range" id="transactionRange" hidden>
+                <label for="transactionFrom">Từ ngày</label>
+                <input type="date" id="transactionFrom" min="2020-01-01" max="2050-12-31" aria-describedby="transactionRangeError">
+                <label for="transactionTo">Đến ngày</label>
+                <input type="date" id="transactionTo" min="2020-01-01" max="2050-12-31" aria-describedby="transactionRangeError">
+                <p id="transactionRangeError" class="form-error" role="alert" hidden></p>
+              </div>
+              <div class="transaction-filter-row">
+                <label class="sr-only" for="typeFilter">Loại giao dịch</label>
+                <select id="typeFilter">
+                  <option value="">Tất cả giao dịch</option>
+                  <option value="income">Chỉ thu nhập</option>
+                  <option value="expense">Chỉ chi tiêu</option>
+                  <option value="transfer">Chỉ chuyển quỹ</option>
+                </select>
+                <label class="sr-only" for="fundFilter">Lọc theo quỹ</label>
+                <select id="fundFilter">
+                  <option value="">Tất cả quỹ</option>
+                </select>
+                <label class="sr-only" for="categoryFilter">Lọc danh mục</label>
+                <select id="categoryFilter">
+                  <option value="">Tất cả danh mục</option>
+                </select>
+                <button type="button" id="resetTransactionFilters" class="button small" disabled>Xóa bộ lọc</button>
+              </div>
             </div>
             <div id="transactionList" class="transaction-list"></div>
             <nav id="transactionPagination" class="entry-pagination" aria-label="Phân trang giao dịch" hidden>

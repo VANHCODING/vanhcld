@@ -319,19 +319,25 @@ const NhipCore = (() => {
       .toLowerCase();
   }
   function filterTransactions(transactions, { query = '', type = '', category = '', fund = '' } = {}) {
-    const needle = searchText(query.trim());
+    const terms = searchText(query).trim().split(/\s+/).filter(Boolean).map((term) => ({
+      term,
+      ungrouped: /^\d{1,3}(?:[.,]\d{3})+$/.test(term) ? term.replace(/[.,]/g, '') : '',
+    }));
     return transactions
       .filter((transaction) => {
         if ((type && transaction.type !== type) ||
             (category && transaction.category !== category) ||
             (fund && fundId(transaction) !== fund && transaction.toFund !== fund)) return false;
-        if (!needle) return true;
-        const label = transaction.type === 'transfer'
-          ? `Chuyển quỹ ${FUNDS.find(({ id }) => id === transaction.fund)?.name} ${FUNDS.find(({ id }) => id === transaction.toFund)?.name}`
-          : CATEGORIES.find((item) => item.id === transaction.category)?.name ?? '';
-        return searchText(
-          `${transaction.note} ${label} ${transaction.date} ${transaction.amount}`,
-        ).includes(needle);
+        if (!terms.length) return true;
+        const typeLabel = { income: 'Thu nhập khoản thu', expense: 'Chi tiêu khoản chi', transfer: 'Chuyển quỹ' }[transaction.type];
+        const categoryLabel = CATEGORIES.find(({ id }) => id === transaction.category)?.name ?? '';
+        const funds = FUNDS.filter(({ id }) => id === fundId(transaction) || id === transaction.toFund);
+        const [year, month, day] = transaction.date.split('-');
+        const searchable = searchText(
+          `${transaction.note} ${typeLabel} ${categoryLabel} ${funds.map(({ name }) => name).join(' ')} ${transaction.date} ${day}/${month}/${year} ${Number(day)}/${Number(month)}/${year} ${transaction.amount}`,
+        );
+        return terms.every(({ term, ungrouped }) =>
+          searchable.includes(term) || (ungrouped && searchable.includes(ungrouped)));
       })
       .sort(
         (first, second) =>
