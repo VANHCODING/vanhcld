@@ -38,6 +38,10 @@
   let budgetDate = '';
   let budgetEdit = null;
   let recurringEdit = null;
+  const planningBaselines = new Map();
+  const UPCOMING_PAGE_SIZE = 3;
+  let upcomingOffset = 0;
+  let upcomingPeriod = '';
   const DAY_PAGE_SIZE = 20;
   const dayOffsets = { events: 0, money: 0 };
   const dateFormatters = new Map();
@@ -87,13 +91,19 @@
     }
     return wrapper;
   }
-  function toast(message) {
+  function clearStatus() {
     clearTimeout(toastTimer);
-    $('#toast').textContent = message;
-    $('#toast').hidden = false;
-    toastTimer = setTimeout(() => {
-      $('#toast').hidden = true;
-    }, 4800);
+    $('#toast').hidden = true;
+    $('#dayStatus').hidden = true;
+    $('#daySaveHint').hidden = false;
+  }
+  function toast(message) {
+    clearStatus();
+    const status = dayDialog.open ? $('#dayStatus') : $('#toast');
+    $('#daySaveHint').hidden = dayDialog.open;
+    status.textContent = message;
+    status.hidden = false;
+    toastTimer = setTimeout(clearStatus, 4800);
   }
   function setError(id, message = '') {
     const node = $(id);
@@ -263,7 +273,7 @@
       icon(dark ? 'sun' : 'moon'),
       element('span', '', dark ? 'Giao diện sáng' : 'Giao diện tối'),
     );
-    $('meta[name="theme-color"]').content = dark ? '#1b201d' : '#f7f8f4';
+    $('meta[name="theme-color"]').content = dark ? '#171c18' : '#f6f7f2';
   }
   function renderBreakdown(selector, rows) {
     $(selector).replaceChildren(...rows.map(({ name, amount }) => {
@@ -296,17 +306,11 @@
     const total = core.totals(records);
     const funds = core.fundBalances(data.transactions, displayedYear, periodMonth());
     const balance = funds.reduce((sum, fund) => sum + fund.amount, 0);
-    const incomeByCategory = new Map();
-    for (const { type, category, amount } of records) {
-      if (type === 'income') {
-        incomeByCategory.set(category, (incomeByCategory.get(category) ?? 0) + amount);
-      }
+    for (const type of ['income', 'expense']) {
+      const rows = core.categoryTotals(records, type);
+      renderBreakdown(`#${type}Breakdown`, rows);
+      $(type === 'income' ? '#noIncome' : '#noExpense').hidden = rows.length > 0;
     }
-    const sources = core.CATEGORIES.filter(({ id }) => incomeByCategory.has(id))
-      .map(({ id, name }) => ({ name, amount: incomeByCategory.get(id) }))
-      .sort((first, second) => second.amount - first.amount);
-    renderBreakdown('#incomeBreakdown', sources);
-    $('#noIncome').hidden = sources.length > 0;
     for (const [id, amount] of [
       ['#totalIncome', total.income],
       ['#totalExpense', total.expense],
@@ -317,15 +321,21 @@
         element('span', 'metric-compact', core.compactMoney(amount).replace('+', '')),
       );
       $(id).title = core.currency(amount);
+      $(id).classList.toggle('large-amount', Math.abs(amount) >= 1e9);
     }
-    $('#totalBalance').className = balance < 0 ? 'expense-text' : '';
+    $('#totalExpense').classList.toggle('expense-text', total.expense > 0);
+    $('#totalBalance').classList.toggle('expense-text', balance < 0);
     const yearView = periodMonth() === null;
     const periodLabel = yearView ? `năm ${displayedYear}` : `tháng ${displayedMonth + 1}`;
     document.querySelectorAll('.metric-period').forEach((node) => {
       node.textContent = periodLabel;
     });
     $('#balancePeriod').textContent = `cuối ${periodLabel}`;
-    renderFundBreakdown(funds, yearView ? periodLabel : `${periodLabel}/${displayedYear}`);
+    const fullPeriod = yearView ? periodLabel : `${periodLabel}/${displayedYear}`;
+    $('#incomeExact').textContent = `Tổng thu ${fullPeriod} · ${core.currency(total.income)}`;
+    $('#expenseExact').textContent = `Tổng chi ${fullPeriod} · ${core.currency(total.expense)}`;
+    $('#balanceExact').textContent = `Số dư cuối ${fullPeriod} · ${core.currency(balance)}`;
+    renderFundBreakdown(funds, fullPeriod);
     $('#navEventCount').textContent = data.events.length;
     const backupAt = data.meta.lastBackupAt;
     $('#backupLabel').textContent = backupAt
@@ -338,7 +348,7 @@
     grid.setAttribute('aria-label', `Tháng ${displayedMonth + 1} năm ${displayedYear}`);
     const monthPrefix = `${displayedYear}-${core.pad(displayedMonth + 1)}`;
     const days = core.monthGrid(displayedYear, displayedMonth);
-    const focusDate = days.includes(selectedDate) ? selectedDate : `${monthPrefix}-01`;
+    const focusDate = selectedDate.startsWith(monthPrefix) ? selectedDate : `${monthPrefix}-01`;
     const fragment = document.createDocumentFragment();
     let monthEventCount = 0;
     days.forEach((key, index) => {
@@ -378,10 +388,14 @@
       const net = element(
         'span',
         `day-net ${total.balance < 0 ? 'expense-text' : total.balance > 0 ? 'income-text' : ''}`,
-        total.count ? core.compactMoney(total.balance) : '',
       );
-      if (total.count)
+      if (total.count) {
+        const value = core.compactMoney(total.balance);
+        const [, number, unit] = value.match(/^([+\d.-]+)(.+)$/);
+        net.append(number, element('wbr'), unit);
+        if (number.length > 6) net.classList.add('long-net');
         net.title = `Thu: ${core.currency(total.income)} · Chi: ${core.currency(total.expense)} · Dư: ${core.currency(total.balance)}`;
+      }
       const items = [
         ...holidays.slice(0, 2).map((item) => ({
           title: item.title,
@@ -402,8 +416,11 @@
         list.append(pill);
       });
       button.append(row, net, list);
-      if (itemCount > 2)
-        button.append(element('span', 'day-more', `+${itemCount - 2} mục khác`));
+      if (itemCount > 2) {
+        const more = element('span', 'day-more', `+${itemCount - 2}`);
+        more.append(element('span', '', ' mục khác'));
+        button.append(more);
+      }
       fragment.append(button);
     });
     grid.append(fragment);
@@ -412,7 +429,16 @@
   }
   function renderUpcoming() {
     const prefix = `${displayedYear}-${core.pad(displayedMonth + 1)}`;
+    const pastMonth = prefix < todayKey.slice(0, 7);
+    $('#upcomingHeading').textContent = pastMonth
+      ? 'Sự kiện & ngày lễ trong tháng'
+      : 'Sắp tới trong tháng';
     const start = todayKey.startsWith(prefix) ? Number(todayKey.slice(-2)) : 1;
+    const periodKey = `${prefix}-${start}`;
+    if (upcomingPeriod !== periodKey) {
+      upcomingPeriod = periodKey;
+      upcomingOffset = 0;
+    }
     const upcoming = [];
     let count = 0;
     const lastDay = core.daysInMonth(displayedYear, displayedMonth);
@@ -420,8 +446,13 @@
       const key = `${prefix}-${core.pad(day)}`;
       const holidays = lunar.holidays(key);
       const events = dayEvents(key);
-      count += holidays.length + events.length;
-      holidays.slice(0, 3 - upcoming.length).forEach((holiday) =>
+      // Chỉ lấy tối đa một trang, kể cả khi có hàng nghìn sự kiện cùng ngày.
+      const pageSlice = (items) => {
+        const offset = Math.max(0, upcomingOffset - count);
+        count += items.length;
+        return items.slice(offset, offset + UPCOMING_PAGE_SIZE - upcoming.length);
+      };
+      pageSlice(holidays).forEach((holiday) =>
         upcoming.push({
           date: key,
           title: holiday.title,
@@ -429,7 +460,7 @@
           holiday: true,
         }),
       );
-      events.slice(0, 3 - upcoming.length).forEach((event) =>
+      pageSlice(events).forEach((event) =>
         upcoming.push({
           date: key,
           title: event.title,
@@ -438,6 +469,14 @@
         }),
       );
     }
+    if (upcomingOffset && upcomingOffset >= count) {
+      upcomingOffset = Math.floor(Math.max(0, count - 1) / UPCOMING_PAGE_SIZE) * UPCOMING_PAGE_SIZE;
+      return renderUpcoming();
+    }
+    $('#upcomingPages').hidden = count <= UPCOMING_PAGE_SIZE;
+    $('#previousUpcoming').disabled = upcomingOffset === 0;
+    $('#nextUpcoming').disabled = upcomingOffset + upcoming.length >= count;
+    $('#upcomingStatus').textContent = count ? `${upcomingOffset + 1}–${upcomingOffset + upcoming.length} / ${count}` : '';
     const list = $('#upcomingList');
     list.replaceChildren();
     $('#upcomingCount').textContent = count ? `${count} dịp & sự kiện` : '';
@@ -467,8 +506,8 @@
       list.append(
         emptyState(
           'calendar',
-          'Một khoảng trống cho điều mới.',
-          'Chọn một ngày và thêm kế hoạch của riêng bạn.',
+          'Không có sự kiện hoặc ngày lễ.',
+          'Chọn một ngày trên lịch để thêm sự kiện.',
         ),
       );
     const total = core.totals(periodData());
@@ -609,7 +648,7 @@
       const type = rule.type === 'income' ? 'Thu' : 'Chi';
       const cadence = core.RECURRING_INTERVALS.find(({ id }) => id === rule.interval).name;
       const row = planRow(rule.note,
-        `${type} ${core.currency(rule.amount)} · ${fundName(rule.fund)} · ${cadence}, ngày ${Number(rule.date.slice(-2))}`);
+        `${type} ${core.currency(rule.amount)} · ${categoryName(rule.category)} · ${fundName(rule.fund)} · ${cadence}, ngày ${Number(rule.date.slice(-2))}`);
       row.append(planActions(`khoản định kỳ ${rule.note}`, () => openRecurring(rule),
         () => deleteRecord('recurring', rule.id)));
       return row;
@@ -632,16 +671,28 @@
     fillBudgetKey(record?.key);
     $('#budgetScope').disabled = $('#budgetKey').disabled = !!record;
     $('#budgetAmount').value = record?.amount.toLocaleString('en-US') ?? '';
+    $('#budgetAmount').removeAttribute('aria-invalid');
     setError('#budgetError');
-    $('#budgetDialog').showModal();
+    showPlanningDialog($('#budgetDialog'));
     (record ? $('#budgetAmount') : $('#budgetScope')).focus();
   }
   function saveBudget(event) {
     event.preventDefault();
+    setError('#budgetError');
+    $('#budgetAmount').removeAttribute('aria-invalid');
+    const amount = core.parseAmount($('#budgetAmount').value);
+    if (amount === null) {
+      $('#budgetAmount').setAttribute('aria-invalid', 'true');
+      setError(
+        '#budgetError',
+        'Số tiền phải là số nguyên dương, chỉ gồm chữ số và dấu phẩy ngăn cách hàng nghìn; tối đa 999,999,999,999đ.',
+      );
+      return;
+    }
     const scope = $('#budgetScope').value;
     const key = $('#budgetKey').value;
     const id = core.budgetId(budgetDate, scope, key);
-    const record = { id, date: budgetDate, scope, key, amount: core.parseAmount($('#budgetAmount').value) };
+    const record = { id, date: budgetDate, scope, key, amount };
     try {
       const current = data.budgets.find((item) => item.id === id);
       if (!budgetEdit && current) throw new Error('Đã có ngân sách cho mục này trong tháng. Hãy mở mục đó để sửa.');
@@ -670,11 +721,32 @@
     fillRecurringCategory(record?.category);
     $('#recurringFund').value = record?.fund ?? core.DEFAULT_FUND;
     $('#recurringAmount').value = record?.amount.toLocaleString('en-US') ?? '';
+    $('#recurringAmount').removeAttribute('aria-invalid');
+    $('#recurringNote').removeAttribute('aria-invalid');
     setError('#recurringError');
-    $('#recurringDialog').showModal();
+    showPlanningDialog($('#recurringDialog'));
+    $('#recurringNote').focus();
   }
   function saveRecurring(event) {
     event.preventDefault();
+    setError('#recurringError');
+    $('#recurringNote').removeAttribute('aria-invalid');
+    $('#recurringAmount').removeAttribute('aria-invalid');
+    const note = $('#recurringNote').value;
+    if (!note.trim()) {
+      $('#recurringNote').setAttribute('aria-invalid', 'true');
+      setError('#recurringError', 'Tên khoản định kỳ không hợp lệ.');
+      return;
+    }
+    const amount = core.parseAmount($('#recurringAmount').value);
+    if (amount === null) {
+      $('#recurringAmount').setAttribute('aria-invalid', 'true');
+      setError(
+        '#recurringError',
+        'Số tiền phải là số nguyên dương, chỉ gồm chữ số và dấu phẩy ngăn cách hàng nghìn; tối đa 999,999,999,999đ.',
+      );
+      return;
+    }
     const record = {
       id: recurringEdit?.id ?? newId(),
       date: $('#recurringDate').value,
@@ -682,8 +754,8 @@
       interval: Number($('#recurringInterval').value),
       category: $('#recurringCategory').value,
       fund: $('#recurringFund').value,
-      amount: core.parseAmount($('#recurringAmount').value),
-      note: $('#recurringNote').value,
+      amount,
+      note,
     };
     try {
       const current = data.recurring.find((item) => item.id === record.id);
@@ -804,11 +876,11 @@
       ]),
     );
   }
-  function hasDraft() {
+  const formDirty = (selector, baseline) => fingerprint($(selector)) !== baseline;
+  function hasDayDraft() {
     return (
       dayDialog.open &&
-      (fingerprint($('#eventForm')) !== eventBaseline ||
-        fingerprint($('#moneyForm')) !== moneyBaseline)
+      (formDirty('#eventForm', eventBaseline) || formDirty('#moneyForm', moneyBaseline))
     );
   }
   function ask(title, description, action = 'Xóa') {
@@ -825,15 +897,26 @@
       dialog.showModal();
     });
   }
-  async function discardDraft() {
+  async function confirmDiscard(dirty) {
     return (
-      !hasDraft() ||
+      !dirty ||
       (await ask(
         'Bỏ thay đổi chưa lưu?',
         'Các mục đã lưu vẫn được giữ. Nội dung đang nhập trong biểu mẫu sẽ bị bỏ.',
         'Bỏ thay đổi',
       ))
     );
+  }
+  const discardDraft = () => confirmDiscard(hasDayDraft());
+  function showPlanningDialog(dialog) {
+    planningBaselines.set(dialog, fingerprint(dialog.querySelector('form')));
+    dialog.showModal();
+  }
+  function hasPlanningDraft(dialog) {
+    return dialog.open && fingerprint(dialog.querySelector('form')) !== planningBaselines.get(dialog);
+  }
+  async function closePlanningDialog(dialog) {
+    if (await confirmDiscard(hasPlanningDraft(dialog))) dialog.close();
   }
   function resetEventForm() {
     $('#eventForm').reset();
@@ -913,6 +996,7 @@
     setDayTab(tab);
     render();
     if (!dayDialog.open) {
+      clearStatus();
       renderDay();
       // Lưới ngày được dựng lại khi lưu; dùng điểm trả focus không bị tháo khỏi DOM.
       $('#newEntry').focus({ preventScroll: true });
@@ -958,7 +1042,11 @@
       element(
         'p',
         '',
-        `${category.name} · ${fundLabel} · ${dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}`,
+        [
+          transaction.note && transaction.note !== category.name ? category.name : '',
+          fundLabel,
+          dateLabel(transaction.date, { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        ].filter(Boolean).join(' · '),
       ),
     );
     const amount = element(
@@ -1042,6 +1130,7 @@
     });
     const total = core.totals(dayTransactions(selectedDate));
     const totalNodes = $('#dayTotals');
+    totalNodes.classList.toggle('long-amounts', Math.max(total.income, total.expense) >= 100000);
     totalNodes.replaceChildren();
     [
       ['Thu nhập', total.income, 'income-text'],
@@ -1063,8 +1152,8 @@
       $('#dayEvents').append(
         emptyState(
           'calendar',
-          'Hôm nay còn nhiều khoảng trống.',
-          'Thêm một kế hoạch, một cuộc hẹn hay điều cần nhớ.',
+          'Ngày này chưa có sự kiện.',
+          'Thêm cuộc hẹn hoặc việc cần nhớ bên dưới.',
         ),
       );
     if (!transactions.length)
@@ -1136,6 +1225,8 @@
       if (eventEdit === id && collection === 'events') resetEventForm();
       if (moneyEdit === id && collection === 'transactions') resetMoneyForm();
       if (planning) $(collection === 'budgets' ? '#addBudget' : '#addRecurring').focus();
+      else if (dayDialog.open && !dayDialog.contains(document.activeElement))
+        $('#dayHeading').focus({ preventScroll: true });
       toast('Đã xóa và lưu thay đổi.');
     } catch (error) {
       toast(error.message);
@@ -1166,7 +1257,7 @@
       const edited = !!eventEdit;
       commit({ ...data, events });
       resetEventForm();
-      toast(edited ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện. Một điều ít phải nhớ hơn.');
+      toast(edited ? 'Đã cập nhật sự kiện.' : 'Đã thêm sự kiện.');
     } catch (error) {
       setError('#eventError', error.message);
     }
@@ -1205,15 +1296,18 @@
       const edited = !!moneyEdit;
       commit({ ...data, transactions });
       resetMoneyForm();
-      toast(
-        edited ? 'Đã cập nhật giao dịch.' : 'Đã lưu giao dịch. Thu chi đã được cập nhật trên lịch.',
-      );
+      toast(edited ? 'Đã cập nhật giao dịch.' : 'Đã lưu giao dịch.');
     } catch (error) {
       setError('#moneyError', error.message);
     }
   }
-  function formatAmount(input, errorSelector) {
+  function formatAmount(event, errorSelector) {
+    const input = event.currentTarget;
     const raw = input.value;
+    // Dấu phẩy người dùng nhập hoặc dán phải đúng nhóm nghìn.
+    // Khi sửa từng chữ số, các dấu đã tự chèn có thể tạm thời lệch nhóm.
+    const checkGrouping = event.data?.includes(',') || event.inputType === 'insertFromPaste' ||
+      input.getAttribute('aria-invalid') === 'true';
     input.removeAttribute('aria-invalid');
     setError(errorSelector);
     if (!/^[\d,]*$/.test(raw)) {
@@ -1224,14 +1318,22 @@
       );
       return;
     }
+    if (checkGrouping && raw.includes(',') && !/^\d{1,3}(,\d{3})+$/.test(raw)) {
+      input.setAttribute('aria-invalid', 'true');
+      setError(errorSelector, 'Dấu phẩy cần ngăn cách từng nhóm ba chữ số. Ví dụ 12,345 hoặc 12345.');
+      return;
+    }
+    const rawDigits = raw.replaceAll(',', '');
     const digitsBeforeCaret = raw
       .slice(0, input.selectionStart ?? raw.length)
       .replaceAll(',', '').length;
-    const digits = raw.replaceAll(',', '').replace(/^0+(?=\d)/, '');
+    const strippedZeros = rawDigits.match(/^0+(?=\d)/)?.[0].length ?? 0;
+    const targetDigits = Math.max(0, digitsBeforeCaret - strippedZeros);
+    const digits = rawDigits.replace(/^0+(?=\d)/, '');
     input.value = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     let caret = 0;
     let counted = 0;
-    while (caret < input.value.length && counted < digitsBeforeCaret) {
+    while (caret < input.value.length && counted < targetDigits) {
       if (input.value[caret] !== ',') counted++;
       caret++;
     }
@@ -1279,6 +1381,10 @@
   function exportBackup() {
     loadData();
     render();
+    if (storageFault === 'unavailable') {
+      toast('Không đọc được dữ liệu để sao lưu. Hãy bật quyền lưu trữ và thử lại.');
+      return;
+    }
     if (storageFault === 'corrupt') {
       downloadJson(rawRecovery ?? loadedRaw ?? '', `vanh-flow-du-lieu-goc-${todayKey}.json`);
       toast('Đã xuất dữ liệu gốc chưa xử lý. Hãy giữ tệp này để phục hồi.');
@@ -1298,8 +1404,11 @@
       setError('#encryptedBackupError', 'Hãy nhập cùng một mật khẩu có ít nhất 12 ký tự ở hai ô.');
       return;
     }
-    const cancel = $('#encryptedBackupForm [data-close]');
-    submit.disabled = cancel.disabled = true;
+    const closeButtons = document.querySelectorAll('#encryptedBackupDialog [data-close]');
+    submit.disabled = true;
+    closeButtons.forEach((button) => {
+      button.disabled = true;
+    });
     try {
       loadData();
       if (storageFault) throw new Error('Hãy khôi phục quyền truy cập dữ liệu đã lưu trước khi sao lưu mã hóa.');
@@ -1312,7 +1421,10 @@
     } catch (error) {
       setError('#encryptedBackupError', error.message);
     } finally {
-      submit.disabled = cancel.disabled = false;
+      submit.disabled = false;
+      closeButtons.forEach((button) => {
+        button.disabled = false;
+      });
     }
   }
   function resetUnlockBackup() {
@@ -1386,7 +1498,7 @@
     event.preventDefault();
     if (!encryptedImport || $('#unlockBackup').disabled) return;
     const token = importToken;
-    const filename = $('#importFile').files[0].name;
+    const filename = $('#importFile').files[0]?.name || 'backup.vflow';
     $('#unlockBackup').disabled = true;
     setError('#importError');
     try {
@@ -1452,6 +1564,7 @@
     view = next;
     transactionOffset = 0;
     render();
+    window.scrollTo({ top: 0, behavior: 'auto' });
   }
   function clearViewHash() {
     if (location.hash === '#calendar' || location.hash === '#dashboard')
@@ -1469,7 +1582,7 @@
     render();
   }
   function goToday() {
-    todayKey = core.dateKey(new Date());
+    updateTodayNote();
     if (!core.supportedDate(todayKey)) {
       toast('Ngày hiện tại nằm ngoài phạm vi 2020–2050.');
       return;
@@ -1503,7 +1616,9 @@
     displayedYear = date.year;
     displayedMonth = date.month - 1;
     render();
-    document.querySelector(`[data-date="${key}"]`)?.focus({ preventScroll: true });
+    const next = document.querySelector(`[data-date="${key}"]`);
+    next?.focus({ preventScroll: true });
+    next?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
   function boot() {
     clearViewHash();
@@ -1581,6 +1696,13 @@
       if (cell && !cell.disabled) openDay(cell.dataset.date);
     });
     $('#calendarGrid').addEventListener('keydown', calendarKeyboard);
+    for (const [id, delta] of [['#previousUpcoming', -1], ['#nextUpcoming', 1]]) {
+      $(id).addEventListener('click', () => {
+        upcomingOffset += delta * UPCOMING_PAGE_SIZE;
+        renderUpcoming();
+        if ($(id).disabled) $(delta > 0 ? '#previousUpcoming' : '#nextUpcoming').focus();
+      });
+    }
     $('#eventsTab').addEventListener('click', () => setDayTab('events'));
     $('#moneyTab').addEventListener('click', () => setDayTab('money'));
     $('.drawer-tabs').addEventListener('keydown', (event) => {
@@ -1612,6 +1734,29 @@
       event.preventDefault();
       closeDay();
     });
+    function bindBackdropClose(dialog, canClose = () => true, close = () => dialog.close()) {
+      dialog.addEventListener('click', (event) => {
+        if (event.target !== dialog || !canClose()) return;
+        const bounds = dialog.getBoundingClientRect();
+        if (
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        )
+          close();
+      });
+    }
+    bindBackdropClose($('#helpDialog'));
+    for (const dialog of [$('#budgetDialog'), $('#recurringDialog')]) {
+      bindBackdropClose(dialog, () => true, () => closePlanningDialog(dialog));
+      dialog.addEventListener('cancel', (event) => {
+        event.preventDefault();
+        closePlanningDialog(dialog);
+      });
+    }
+    bindBackdropClose($('#importDialog'), () => !importBusy);
+    bindBackdropClose($('#encryptedBackupDialog'), () => !$('#confirmEncryptedExport').disabled);
     dayDialog.addEventListener('click', (event) => {
       const bounds = dayDialog.getBoundingClientRect();
       if (
@@ -1624,21 +1769,28 @@
         closeDay();
     });
     dayDialog.addEventListener('close', () => {
+      clearStatus();
       const cell = document.querySelector(`[data-date="${selectedDate}"]`);
       if (cell && view === 'calendar') cell.focus({ preventScroll: true });
     });
     $('#eventForm').addEventListener('submit', saveEvent);
     $('#moneyForm').addEventListener('submit', saveMoney);
+    $('#recurringNote').addEventListener('input', () => {
+      if ($('#recurringNote').hasAttribute('aria-invalid')) {
+        $('#recurringNote').removeAttribute('aria-invalid');
+        setError('#recurringError');
+      }
+    });
     for (const [id, error] of [['#amount', '#moneyError'], ['#budgetAmount', '#budgetError'],
       ['#recurringAmount', '#recurringError']]) {
-      $(id).addEventListener('input', (event) => formatAmount(event.currentTarget, error));
+      $(id).addEventListener('input', (event) => formatAmount(event, error));
       $(id).addEventListener('keydown', skipAmountSeparator);
     }
     $('#cancelEventEdit').addEventListener('click', async () => {
-      if (!hasDraft() || (await discardDraft())) resetEventForm();
+      if (await confirmDiscard(formDirty('#eventForm', eventBaseline))) resetEventForm();
     });
     $('#cancelMoneyEdit').addEventListener('click', async () => {
-      if (!hasDraft() || (await discardDraft())) resetMoneyForm();
+      if (await confirmDiscard(formDirty('#moneyForm', moneyBaseline))) resetMoneyForm();
     });
     document.querySelectorAll('input[name="transactionType"]').forEach((input) =>
       input.addEventListener('change', () => {
@@ -1717,13 +1869,13 @@
       if ($('#confirmEncryptedExport').disabled) event.preventDefault();
     });
     $('#encryptedBackupDialog').addEventListener('close', () => $('#encryptedBackupForm').reset());
-    document
-      .querySelectorAll('[data-close]')
-      .forEach((button) =>
-        button.addEventListener('click', () =>
-          document.getElementById(button.dataset.close).close(),
-        ),
-      );
+    document.querySelectorAll('[data-close]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const dialog = document.getElementById(button.dataset.close);
+        if (planningBaselines.has(dialog)) closePlanningDialog(dialog);
+        else dialog.close();
+      });
+    });
     window.addEventListener('hashchange', () => {
       if (location.hash !== '#calendar' && location.hash !== '#dashboard') return;
       const next = location.hash === '#dashboard' ? 'dashboard' : 'calendar';
@@ -1742,17 +1894,34 @@
       }
     });
     window.addEventListener('beforeunload', (event) => {
-      if (hasDraft()) {
+      if (hasDayDraft() || [...planningBaselines.keys()].some(hasPlanningDraft)) {
         event.preventDefault();
         event.returnValue = '';
       }
     });
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && core.dateKey(new Date()) !== todayKey) {
+    let dateTimer;
+    function refreshDate() {
+      clearTimeout(dateTimer);
+      const now = new Date();
+      if (core.dateKey(now) !== todayKey) {
+        const followToday = !document.querySelector('dialog[open]') &&
+          selectedDate === todayKey && todayKey.startsWith(displayedMonthStart().slice(0, 7));
         updateTodayNote();
+        if (followToday && core.supportedDate(todayKey)) {
+          selectedDate = todayKey;
+          displayedYear = now.getFullYear();
+          displayedMonth = now.getMonth();
+          transactionOffset = 0;
+        }
         render();
       }
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      dateTimer = setTimeout(refreshDate, tomorrow - now + 100);
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshDate();
     });
+    refreshDate();
     render();
   }
   boot();

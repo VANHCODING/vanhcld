@@ -3,28 +3,25 @@
     padding-right: 56px;
     padding-left: 56px;
   }
-  .calendar-grid {
-    grid-auto-rows: 124px;
-  }
   .day-cell {
     padding: 11px 11px 7px;
     gap: 5px;
   }
   .day-pill {
-    font-size: 10px;
-    height: 19px;
-    line-height: 19px;
+    font-size: 11px;
+    height: 20px;
+    line-height: 20px;
   }
   .day-more {
-    font-size: 9px;
+    font-size: 10.5px;
   }
   .day-net {
-    font-size: 11px;
+    font-size: 11.5px;
   }
 }
 @media (max-width: 1250px) {
   .app-shell {
-    grid-template-columns: 212px minmax(0, 1fr);
+    grid-template-columns: 226px minmax(0, 1fr);
   }
   .sidebar {
     padding-left: 15px;
@@ -72,17 +69,14 @@
     gap: 14px;
   }
   .insight-icon {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
   }
   .period-selects select {
-    font-size: 17px;
+    font-size: 18px;
   }
   .date-navigation {
     gap: 8px;
-  }
-  .calendar-grid {
-    grid-auto-rows: 113px;
   }
 }
 @media (max-width: 950px) {
@@ -201,74 +195,83 @@
 @media (max-width: 650px) {
   .sidebar {
     padding: 14px 16px 0;
-    gap: 12px;
+    gap: 8px;
   }
   .brand {
-    font-size: 22px;
+    font-size: 21px;
   }
   .sidebar-tools {
     gap: 1px;
   }
   .utility-button {
-    padding: 7px;
-    min-width: 31px;
+    padding: 0;
+    min-width: 36px;
+    min-height: 40px;
+    justify-content: center;
   }
   .utility-button .icon {
     width: 17px;
     height: 17px;
   }
   .main-nav {
-    gap: 23px;
+    gap: 14px;
   }
   .nav-button {
-    font-size: 11px;
-    gap: 8px;
-    padding: 10px 0;
+    font-size: 13px;
+    gap: 6px;
+    padding: 11px 0;
+  }
+  .nav-count {
+    font-size: 10.5px;
+    padding: 1px 5px;
+    min-width: 20px;
   }
   .main-content {
     padding: 0 15px 18px;
   }
   .topbar {
-    height: 43px;
-    font-size: 9px;
+    height: auto;
+    padding-top: 12px;
+    border: 0;
   }
   .save-state {
-    font-size: 8px;
+    font-size: 12px;
     gap: 5px;
   }
-  .workspace-label {
-    gap: 7px;
+  .workspace-label,
+  .page-header .page-subtitle {
+    display: none;
   }
   .page-header {
-    margin: 23px 0 21px;
+    margin: 6px 0 14px;
     gap: 8px;
   }
   .page-subtitle {
-    font-size: 9px;
-    margin-bottom: 5px;
+    font-size: 11.5px;
+    margin-bottom: 4px;
   }
   h1 {
-    font-size: 27px;
-    letter-spacing: -1px;
+    font-size: 26px;
+    letter-spacing: -0.9px;
   }
   .page-header .button {
-    font-size: 10px;
-    padding: 9px 11px;
-    min-height: 36px;
+    font-size: 12px;
+    padding: 8px 12px;
+    min-height: 40px;
   }
   .summary-strip {
-    padding: 17px 0;
-    border-radius: 11px;
-    margin-bottom: 23px;
+    padding: 13px 0;
+    border-radius: 12px;
+    margin-bottom: 14px;
   }
   .summary-item {
-    padding: 0 12px;
+    padding: 0 10px;
     gap: 6px;
     align-items: flex-start;
   }
   .metric-icon {
-    width: 25px;
-    height: 25px;
+    width: 26px;
+    height: 26px;
     border-radius: 7px;
     margin-top: 2px;
   }
@@ -277,8 +280,8 @@
     height: 14px;
   }
   .summary-chevron.icon {
-    width: 13px;
-    height: 13px;
+    width: 16px;
+    height: 16px;
     position: absolute;
     right: 4px;
     top: 0;
@@ -292,12 +295,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .metric-label {
-    font-size: 8px;
+    font-size: 12px;
   }
   .summary-item strong {
-    font-size: 15px;
+    font-size: 18px;
     letter-spacing: -0.5px;
-    margin-top: 4px;
+    margin-top: 3px;
   }
   .period-toolbar {
     align-items: center;
@@ -306,37 +309,38 @@
     flex-wrap: wrap;
   }
   .period-selects select {
-    font-size: 16px;
-    max-width: 120px;
-    padding-right: 17px;
-    min-height: 32px;
+    font-size: 17px;
+    max-width: 124px;
+    padding-right: 2px;
+    min-height: 40px;
   }
   .period-selects select + label + select {
-    max-width: 80px;
+    max-width: 82px;
   }
   .date-navigation {
-    gap: 6px;
+    gap: 4px;
     flex: 1;
+    flex-wrap: wrap;
   }
   .month-arrows {
     margin-left: auto;
   }
   .month-arrows .icon-button {
-    width: 27px;
-    height: 29px;
+    width: 36px;
+    height: 40px;
     padding: 4px;
   }
   .today-button {
     padding: 4px 9px;
-    min-height: 29px;
-    font-size: 9px;
+    min-height: 36px;
+    font-size: 12px;
   }
   .calendar-legend {
     width: 100%;
     justify-content: flex-start;
     gap: 13px;
-    font-size: 8px;
-    margin: 5px 0 0;
+    font-size: 11.5px;
+    margin: 0;
   }
   .lunar-indicator {
     margin-left: auto;
@@ -345,14 +349,14 @@
   }
   .weekdays {
     height: 36px;
-    font-size: 8px;
+    font-size: 11.5px;
   }
   .calendar-grid {
-    grid-auto-rows: 101px;
+    grid-auto-rows: minmax(76px, auto);
   }
   .day-cell {
-    padding: 6px 3px 3px;
-    gap: 4px;
+    padding: 6px 3px 4px;
+    gap: 3px;
   }
   .date-row {
     height: 21px;
@@ -361,22 +365,22 @@
   .solar-day {
     width: 21px;
     height: 21px;
-    font-size: 10px;
+    font-size: 13px;
   }
   .lunar-day {
-    font-size: 7px;
+    font-size: 10px;
     letter-spacing: -0.2px;
   }
   .day-net {
-    font-size: 8px;
+    font-size: 9.5px;
     padding-left: 2px;
-    min-height: 10px;
+    min-height: 12px;
     line-height: 12px;
   }
   .day-pill {
-    height: 15px;
-    line-height: 15px;
-    font-size: 7px;
+    height: 17px;
+    line-height: 17px;
+    font-size: 10px;
     padding: 0 3px;
     gap: 2px;
   }
@@ -388,21 +392,21 @@
     gap: 3px;
   }
   .day-more {
-    font-size: 7px;
-    line-height: 10px;
+    font-size: 10px;
+    line-height: 11px;
     padding-left: 2px;
   }
   .calendar-caption {
-    padding: 10px 11px;
-    font-size: 8px;
+    padding: 10px 12px;
+    font-size: 10.5px;
     gap: 6px;
   }
   .calendar-caption > span:last-child {
     display: none;
   }
   .calendar-caption .icon {
-    width: 11px;
-    height: 11px;
+    width: 13px;
+    height: 13px;
   }
   .calendar-panel {
     border-radius: 10px;
@@ -410,19 +414,21 @@
   .below-calendar {
     grid-template-columns: minmax(0, 1fr);
     gap: 22px;
-    margin-top: 23px;
+    margin-top: 22px;
   }
   .section-heading {
     margin-bottom: 12px;
   }
   .section-heading h2 {
-    font-size: 13px;
+    font-size: 15px;
   }
   .upcoming-list-item {
-    padding: 10px 0;
+    width: 100%;
+    margin: 0;
+    padding: 10px 6px;
   }
   .upcoming-list-item > div strong {
-    font-size: 11px;
+    font-size: 13px;
   }
   .insight-panel {
     padding: 20px;
@@ -436,7 +442,7 @@
     max-width: 100%;
   }
   .page-footer {
-    font-size: 8px;
+    font-size: 11px;
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
@@ -444,7 +450,7 @@
     padding-top: 15px;
   }
   .page-footer .text-button {
-    font-size: 8px;
+    font-size: 11px;
   }
   .segmented {
     margin-top: 5px;
@@ -460,13 +466,13 @@
     margin-bottom: 15px;
   }
   .panel {
-    padding: 20px 17px;
-    border-radius: 11px;
+    padding: 18px 16px;
+    border-radius: 12px;
   }
   .spending-content {
     flex-direction: row;
     min-height: 200px;
-    gap: 17px;
+    gap: 16px;
   }
   .donut-wrap {
     width: 155px;
@@ -476,21 +482,21 @@
     padding: 15px;
   }
   .donut-label strong {
-    font-size: 13px;
+    font-size: 14px;
   }
   .category-row {
-    font-size: 9px;
-    gap: 5px;
-    padding: 6px 0;
+    font-size: 11.5px;
+    gap: 6px;
+    padding: 7px 0;
   }
   .category-row strong {
-    font-size: 9px;
+    font-size: 11.5px;
   }
   .category-row small {
-    font-size: 8px;
+    font-size: 10px;
   }
   .cashflow-chart {
-    height: 175px;
+    height: clamp(132px, 39vw, 205px);
   }
   .transaction-filters,
   .transaction-search-row,
@@ -518,6 +524,7 @@
     padding: 8px 3px;
     white-space: nowrap;
     gap: 4px;
+    font-size: 11.5px;
   }
   .transaction-row {
     gap: 9px;
@@ -528,37 +535,37 @@
     min-width: 60px;
   }
   .transaction-amount {
-    font-size: 11px;
+    font-size: 12.5px;
   }
   .row-actions .icon-button {
-    width: 27px;
-    height: 30px;
-  }
-  .transaction-row .category-icon {
-    width: 32px;
+    width: 30px;
     height: 32px;
   }
+  .transaction-row .category-icon {
+    width: 34px;
+    height: 34px;
+  }
   .transaction-description strong {
-    font-size: 10px;
+    font-size: 12.5px;
   }
   .transaction-description p {
-    font-size: 8px;
+    font-size: 11.5px;
   }
   .drawer-header {
-    padding: 22px 22px 18px;
+    padding: 20px 20px 16px;
   }
   .drawer-body {
-    padding-left: 22px;
-    padding-right: 22px;
+    padding-left: 20px;
+    padding-right: 20px;
   }
   .day-dialog {
     border-radius: 14px 0 0 14px;
   }
   .center-dialog {
-    padding: 23px;
+    padding: 22px;
   }
   .center-dialog h2 {
-    font-size: 21px;
+    font-size: 20px;
   }
   .warning-banner {
     flex-direction: column;
@@ -566,17 +573,116 @@
     gap: 5px;
   }
   .toast {
-    font-size: 11px;
+    font-size: 12px;
     bottom: 18px;
   }
   .transactions-panel > .section-heading {
     align-items: flex-start;
   }
   .transactions-panel > .section-heading .button {
-    font-size: 9px;
+    font-size: 11px;
   }
 }
 @media (max-width: 520px) {
+  .summary-item .metric-icon,
+  .day-more > span,
+  .day-pill > span {
+    display: none;
+  }
+  .sunday-label {
+    font-size: 0;
+  }
+  .sunday-label::after {
+    content: 'CN';
+    font-size: 12px;
+  }
+  .calendar-grid {
+    grid-auto-rows: minmax(78px, auto);
+  }
+  .day-cell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 38px minmax(14px, auto) 14px;
+    align-items: center;
+    padding: 4px 2px;
+    gap: 1px 0;
+    text-align: center;
+  }
+  .date-row {
+    grid-column: 1/-1;
+    height: 100%;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .solar-day {
+    width: 24px;
+    height: 24px;
+    font-size: 14px;
+  }
+  .lunar-day {
+    line-height: 14px;
+    font-size: 10.5px;
+  }
+  .day-net {
+    grid-column: 1/-1;
+    white-space: normal;
+    padding: 0;
+    font-size: 10px;
+    line-height: 14px;
+    letter-spacing: -0.3px;
+  }
+  .day-net.long-net {
+    font-size: clamp(8px, 2.5vw, 10px);
+  }
+  .day-items {
+    grid-row: 3;
+    flex-direction: row;
+    justify-content: center;
+    gap: 3px;
+  }
+  .day-items .day-pill {
+    background: none;
+    padding: 0;
+    height: 12px;
+  }
+  .day-pill:before {
+    width: 6px;
+    height: 6px;
+  }
+  .day-pill.recurring:before {
+    border-radius: 1px;
+  }
+  .day-more {
+    grid-row: 3;
+    grid-column: 2;
+    font-size: 10px;
+    padding: 0 1px;
+    line-height: 14px;
+  }
+  .spending-content {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .donut-wrap {
+    max-width: 100%;
+    width: 176px;
+  }
+  .category-row, .category-row strong {
+    font-size: 13px;
+  }
+  .category-row small {
+    font-size: 11.5px;
+  }
+  .planning-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .color-options {
+    gap: 18px;
+  }
   #categoryFilter {
     grid-column: 1 / -1;
   }
@@ -584,82 +690,100 @@
     grid-column: 1 / -1;
     justify-self: end;
   }
-  .transactions-panel .transaction-row {
+  .transaction-row {
     display: grid;
     grid-template-columns: 32px minmax(0, 1fr) auto;
     gap: 3px 9px;
   }
-  .transactions-panel .transaction-description {
+  .transaction-description {
     grid-column: 2 / -1;
     min-width: 0;
   }
-  .transactions-panel .transaction-description strong {
-    font-size: 12px;
+  .transaction-description strong {
+    font-size: 13px;
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .transactions-panel .transaction-description p {
-    font-size: 10px;
-  }
-  .transactions-panel .transaction-amount {
+  .transaction-amount {
     grid-column: 2;
     font-size: 12px;
   }
 }
 @media (max-width: 380px) {
+  .sidebar {
+    padding-inline: 12px;
+  }
+  .brand {
+    font-size: 19px;
+    gap: 5px;
+  }
+  .main-content {
+    padding-inline: 12px;
+  }
+  h1 {
+    font-size: 23px;
+  }
+  .month-arrows .icon-button {
+    width: 31px;
+  }
+  .today-button {
+    padding-inline: 7px;
+  }
+  .calendar-legend {
+    gap: 8px;
+    font-size: 11px;
+  }
+  .main-nav {
+    gap: 10px;
+  }
+  .nav-button {
+    font-size: 11.5px;
+    gap: 5px;
+  }
   .transaction-filter-row {
     grid-template-columns: minmax(0, 1fr);
   }
   .summary-item {
     padding: 0 9px;
   }
-  .summary-item .metric-icon {
-    display: none;
-  }
   .summary-item strong {
-    font-size: 15px;
-  }
-  .spending-content {
-    flex-direction: column;
-  }
-  .donut-wrap {
-    max-width: 100%;
-    width: 180px;
-  }
-  .workspace-label {
-    font-size: 8px;
-  }
-  .save-state {
-    font-size: 7px;
+    font-size: 16px;
   }
   .period-selects select {
-    font-size: 14px;
+    font-size: 15px;
   }
   .period-selects select + label + select {
     max-width: 74px;
   }
-  .solar-day {
-    width: 19px;
-    height: 19px;
+  .drawer-body {
+    padding-inline: 14px;
   }
-  .lunar-day {
-    font-size: 6px;
-  }
-  .day-pill {
-    font-size: 6px;
-  }
-  .day-more {
-    font-size: 6px;
+  .center-dialog {
+    padding: 18px;
   }
   .transaction-row .row-actions {
     margin-left: auto;
   }
   .entry-list .transaction-amount {
-    font-size: 10px;
+    font-size: 11.5px;
   }
 }
 .metric-compact {
   display: none;
+}
+.large-amount .metric-full {
+  display: none;
+}
+.large-amount .metric-compact {
+  display: inline;
+}
+@container (max-width: 162px) {
+  .metric-full {
+    display: none;
+  }
+  .metric-compact {
+    display: inline;
+  }
 }
 @media (max-width: 650px) {
   .metric-full {
@@ -673,6 +797,8 @@
   .day-dialog input:not([type='radio']),
   .day-dialog select,
   .day-dialog textarea,
+  .center-dialog input:not([type='radio']):not([type='file']),
+  .center-dialog select,
   .transaction-filters input,
   .transaction-filters select {
     font-size: 16px;

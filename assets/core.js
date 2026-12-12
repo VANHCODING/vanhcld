@@ -251,6 +251,16 @@ const NhipCore = (() => {
       count: transactions.length,
     };
   }
+  function categoryTotals(transactions, type) {
+    const amounts = new Map();
+    for (const record of transactions) {
+      if (record.type !== type || type === 'transfer') continue;
+      amounts.set(record.category, (amounts.get(record.category) ?? 0) + record.amount);
+    }
+    return CATEGORIES.filter(({ id }) => amounts.has(id))
+      .map((category) => ({ ...category, amount: amounts.get(category.id) }))
+      .sort((first, second) => second.amount - first.amount);
+  }
   function periodTransactions(transactions, year, month = null) {
     const prefix = month === null ? String(year) : `${year}-${pad(month + 1)}`;
     return transactions.filter((transaction) => transaction.date.startsWith(`${prefix}-`));
@@ -371,6 +381,7 @@ const NhipCore = (() => {
     validateData,
     mergeData,
     totals,
+    categoryTotals,
     periodTransactions,
     fundBalances,
     currency,

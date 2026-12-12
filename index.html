@@ -141,6 +141,7 @@
               id="exportButton"
               class="utility-button"
               title="Xuất dữ liệu (.json)"
+              aria-label="Xuất dữ liệu (.json)"
             >
               <svg class="icon"><use href="#i-download" /></svg><span>Xuất dữ liệu</span>
             </button>
@@ -148,7 +149,8 @@
               type="button"
               id="importButton"
               class="utility-button"
-              title="Nhập dữ liệu (.json)"
+              title="Nhập dữ liệu (.json, .vflow)"
+              aria-label="Nhập dữ liệu (.json, .vflow)"
             >
               <svg class="icon"><use href="#i-upload" /></svg><span>Nhập dữ liệu</span>
             </button>
@@ -165,6 +167,7 @@
               id="helpButton"
               class="utility-button"
               title="Hướng dẫn &amp; quyền riêng tư"
+              aria-label="Hướng dẫn và quyền riêng tư"
             >
               <svg class="icon"><use href="#i-info" /></svg><span>Hướng dẫn &amp; riêng tư</span>
             </button>
@@ -207,7 +210,7 @@
             </span>
             <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
           </button>
-          <div class="summary-item">
+          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="expenseDetails">
             <span class="metric-icon expense"
               ><svg class="icon"><use href="#i-arrow-up" /></svg
             ></span>
@@ -215,7 +218,8 @@
               <span class="metric-label">Tổng chi <span class="metric-period">tháng này</span></span
               ><strong id="totalExpense">0 ₫</strong>
             </span>
-          </div>
+            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+          </button>
           <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="balanceDetails">
             <span class="metric-icon balance"
               ><svg class="icon"><use href="#i-wallet" /></svg
@@ -228,11 +232,19 @@
           </button>
           <section class="summary-details" id="incomeDetails" aria-labelledby="incomeDetailsHeading" hidden>
             <h2 id="incomeDetailsHeading">Nguồn thu trong kỳ</h2>
+            <p id="incomeExact"></p>
             <dl class="summary-breakdown" id="incomeBreakdown"></dl>
             <p id="noIncome" hidden>Chưa có khoản thu trong kỳ này.</p>
           </section>
+          <section class="summary-details" id="expenseDetails" aria-labelledby="expenseDetailsHeading" hidden>
+            <h2 id="expenseDetailsHeading">Chi theo danh mục</h2>
+            <p id="expenseExact"></p>
+            <dl class="summary-breakdown" id="expenseBreakdown"></dl>
+            <p id="noExpense" hidden>Chưa có khoản chi trong kỳ này.</p>
+          </section>
           <section class="summary-details" id="balanceDetails" aria-labelledby="balanceDetailsHeading" hidden>
             <h2 id="balanceDetailsHeading">Số dư từng quỹ</h2>
+            <p id="balanceExact"></p>
             <p id="balanceAsOf"></p>
             <dl class="summary-breakdown" id="fundBreakdown"></dl>
           </section>
@@ -271,7 +283,7 @@
           <div class="calendar-panel">
             <div class="weekdays" aria-hidden="true">
               <span>Thứ 2</span><span>Thứ 3</span><span>Thứ 4</span><span>Thứ 5</span
-              ><span>Thứ 6</span><span>Thứ 7</span><span>Chủ nhật</span>
+              ><span>Thứ 6</span><span>Thứ 7</span><span class="sunday-label">Chủ nhật</span>
             </div>
             <div id="calendarGrid" class="calendar-grid" role="group" aria-label="Các ngày trong tháng"></div>
             <div class="calendar-caption">
@@ -288,6 +300,11 @@
                 <span class="quiet-label" id="upcomingCount"></span>
               </div>
               <div id="upcomingList"></div>
+              <nav id="upcomingPages" class="entry-pagination" aria-label="Phân trang sự kiện và ngày lễ" hidden>
+                <button type="button" class="button small" id="previousUpcoming">Trước</button>
+                <span id="upcomingStatus" class="entry-pagination-status" aria-live="polite"></span>
+                <button type="button" class="button small" id="nextUpcoming">Tiếp</button>
+              </nav>
             </section>
             <section class="insight-panel">
               <span class="insight-icon"
@@ -564,7 +581,7 @@
                 maxlength="20"
                 autocomplete="off"
                 required
-                aria-describedby="amountHint"
+                aria-describedby="amountHint moneyError"
               ><span>VND</span>
             </div>
             <p id="amountHint" class="field-hint">
@@ -590,13 +607,23 @@
           </form>
         </section>
       </div>
-      <div class="drawer-footer">
-        <svg class="icon"><use href="#i-shield" /></svg>Lưu ngay trên thiết bị sau mỗi thao tác
-        thành công.
+      <div class="drawer-footer" role="status">
+        <span id="daySaveHint"><svg class="icon"><use href="#i-shield" /></svg> Dữ liệu lưu trên thiết bị này</span>
+        <span id="dayStatus" hidden></span>
       </div>
     </dialog>
     <dialog id="budgetDialog" class="center-dialog" aria-labelledby="budgetDialogHeading">
-      <h2 id="budgetDialogHeading">Ngân sách</h2>
+      <div class="modal-heading">
+        <h2 id="budgetDialogHeading">Ngân sách</h2>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="budgetDialog"
+          aria-label="Đóng ngân sách"
+        >
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
       <p id="budgetDialogPeriod" class="modal-description"></p>
       <form id="budgetForm" class="planning-form" autocomplete="off">
         <label for="budgetScope">Áp dụng theo</label>
@@ -604,7 +631,7 @@
         <label for="budgetKey" id="budgetKeyLabel">Danh mục chi</label>
         <select id="budgetKey" required></select>
         <label for="budgetAmount">Hạn mức (VND)</label>
-        <input id="budgetAmount" type="text" inputmode="numeric" maxlength="20" required>
+        <input id="budgetAmount" type="text" inputmode="numeric" maxlength="20" placeholder="0" aria-describedby="budgetError" required>
         <p id="budgetError" class="form-error" role="alert" hidden></p>
         <div class="modal-actions">
           <button class="button" type="button" data-close="budgetDialog">Hủy</button>
@@ -613,15 +640,25 @@
       </form>
     </dialog>
     <dialog id="recurringDialog" class="center-dialog" aria-labelledby="recurringDialogHeading">
-      <h2 id="recurringDialogHeading">Thu chi định kỳ</h2>
+      <div class="modal-heading">
+        <h2 id="recurringDialogHeading">Thu chi định kỳ</h2>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="recurringDialog"
+          aria-label="Đóng thu chi định kỳ"
+        >
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
       <form id="recurringForm" class="planning-form" autocomplete="off">
         <label for="recurringNote">Tên khoản thu chi</label>
-        <input id="recurringNote" type="text" maxlength="250" required>
+        <input id="recurringNote" type="text" maxlength="250" placeholder="Ví dụ: Tiền nhà, lương tháng…" aria-describedby="recurringError" required>
         <div class="planning-fields">
           <div><label for="recurringType">Loại</label>
             <select id="recurringType"><option value="expense">Khoản chi</option><option value="income">Khoản thu</option></select></div>
           <div><label for="recurringAmount">Số tiền (VND)</label>
-            <input id="recurringAmount" type="text" inputmode="numeric" maxlength="20" required></div>
+            <input id="recurringAmount" type="text" inputmode="numeric" maxlength="20" placeholder="0" aria-describedby="recurringError" required></div>
           <div><label for="recurringCategory">Danh mục</label><select id="recurringCategory" required></select></div>
           <div><label for="recurringFund">Quỹ</label><select id="recurringFund" required></select></div>
         </div>
@@ -639,7 +676,17 @@
       </form>
     </dialog>
     <dialog id="encryptedBackupDialog" class="center-dialog" aria-labelledby="encryptedBackupHeading">
-      <h2 id="encryptedBackupHeading">Sao lưu mã hóa</h2>
+      <div class="modal-heading">
+        <h2 id="encryptedBackupHeading">Sao lưu mã hóa</h2>
+        <button
+          type="button"
+          class="icon-button"
+          data-close="encryptedBackupDialog"
+          aria-label="Đóng sao lưu mã hóa"
+        >
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
       <p class="modal-description">Đặt mật khẩu riêng cho tệp. Bạn cần mật khẩu này khi nhập trên thiết bị khác.</p>
       <form id="encryptedBackupForm" class="planning-form" autocomplete="off">
         <label for="backupPassword">Mật khẩu sao lưu</label>
@@ -715,6 +762,7 @@
       id="confirmDialog"
       class="center-dialog confirm-dialog"
       aria-labelledby="confirmHeading"
+      aria-describedby="confirmDescription"
     >
       <h2 id="confirmHeading">Xác nhận thao tác</h2>
       <p id="confirmDescription" class="modal-description"></p>
@@ -742,6 +790,11 @@
         <p>
           Thêm, sửa hoặc xóa sự kiện và thu chi trong chi tiết ngày. Trên lịch dùng các phím mũi tên
           để đổi ngày, Enter để mở. Chọn tháng/năm để đi nhanh đến ngày cần xem.
+        </p>
+        <p>
+          Trên điện thoại, chấm tròn đánh dấu sự kiện, hình thoi là ngày lễ và ô vuông là khoản
+          định kỳ. Chạm vào ngày để xem chi tiết. Chạm vào Tổng thu, Tổng chi hoặc Số dư để
+          xem số tiền chính xác.
         </p>
         <h3>Riêng tư, nhưng hãy sao lưu.</h3>
         <p>

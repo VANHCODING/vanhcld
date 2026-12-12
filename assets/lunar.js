@@ -66,12 +66,12 @@ const NhipLunar = (() => {
     return new Date((data[index][0] + day - 1) * 86400000).toISOString().slice(0, 10);
   }
   function holidays(dateKey) {
-    if (!toLunar(dateKey)) return [];
+    const lunar = toLunar(dateKey);
+    if (!lunar) return [];
     const items = [];
     const solar = SOLAR_HOLIDAYS[dateKey.slice(5)];
     if (solar) items.push({ title: solar, kind: 'solar' });
-    const lunar = toLunar(dateKey);
-    if (lunar && !lunar.leap) {
+    if (!lunar.leap) {
       const title = LUNAR_HOLIDAYS[`${lunar.month}-${lunar.day}`];
       if (title) items.push({ title, kind: 'lunar' });
       if (lunar.month === 12 && lunar.day === lunar.length)
