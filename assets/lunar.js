@@ -65,8 +65,7 @@ const NhipLunar = (() => {
       return null;
     return new Date((data[index][0] + day - 1) * 86400000).toISOString().slice(0, 10);
   }
-  function holidays(dateKey) {
-    const lunar = toLunar(dateKey);
+  function holidays(dateKey, lunar = toLunar(dateKey)) {
     if (!lunar) return [];
     const items = [];
     const solar = SOLAR_HOLIDAYS[dateKey.slice(5)];

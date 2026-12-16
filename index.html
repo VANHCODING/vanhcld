@@ -5,13 +5,14 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" >
     <meta name="referrer" content="no-referrer" >
     <meta name="viewport" content="width=device-width, initial-scale=1" >
-    <meta name="theme-color" content="#f6f7f2" >
+    <meta name="theme-color" content="#f5f8f8" >
     <meta
       name="description"
       content="Vanh Flow — Lịch cá nhân và sổ thu chi. Theo dõi từng ngày, cân bằng cuộc sống. Riêng tư, không tài khoản, không máy chủ."
     >
     <title>Vanh Flow — Lịch &amp; thu chi cá nhân</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" >
+    <link rel="preload" href="./assets/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./assets/styles.css" >
     <link rel="stylesheet" href="./assets/components.css" >
     <link rel="stylesheet" href="./assets/responsive.css" >
@@ -30,6 +31,7 @@
         <path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2" />
       </symbol>
       <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 3v17h17M8 15v-4m5 4V6m5 9v-7" /></symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
       <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6" /></symbol>
       <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6" /></symbol>
@@ -101,40 +103,21 @@
       </symbol>
     </svg>
     <div class="app-shell">
-      <aside class="sidebar" aria-label="Điều hướng chính">
-        <a class="brand" href="./" aria-label="Vanh Flow — Trang lịch">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span>Vanh Flow<span class="brand-period">.</span></span>
-        </a>
-        <p class="brand-caption">Ngày gọn gàng. Sống nhẹ nhàng.</p>
-        <nav class="main-nav" aria-label="Điều hướng chính">
-          <button class="nav-button active" id="navCalendar" type="button" aria-current="page">
-            <svg class="icon"><use href="#i-calendar" /></svg>Lịch cá nhân<span
-              class="nav-count"
-              id="navEventCount"
-              >0</span
-            >
-          </button>
-          <button class="nav-button" id="navDashboard" type="button">
-            <svg class="icon"><use href="#i-chart" /></svg>Tổng quan thu chi
-          </button>
-        </nav>
-        <section class="today-note" aria-labelledby="todayNoteTitle">
-          <div class="today-note-top">
-            <span id="todayNoteTitle">Một ngày mới</span
-            ><svg class="icon"><use href="#i-spark" /></svg>
-          </div>
-          <div class="today-note-date">
-            <strong id="todayNumber">15</strong><span id="todayWords"></span>
-          </div>
-          <p id="todayLunar"></p>
-          <span class="note-rule"></span>
-          <p class="note-quote">Dành chỗ cho những điều<br >thật sự quan trọng.</p>
-          <button class="text-button" id="todayNoteButton" type="button">
-            Ghi lại hôm nay<svg class="icon"><use href="#i-right" /></svg>
-          </button>
-        </section>
-        <div class="sidebar-bottom">
+      <header class="site-header">
+        <div class="sidebar">
+          <a class="brand" href="./" aria-label="Vanh Flow — Trang lịch">
+            <span class="brand-mark" aria-hidden="true"></span>
+            <span>Vanh Flow</span>
+          </a>
+          <nav class="main-nav" aria-label="Điều hướng chính">
+            <button class="nav-button active" id="navCalendar" type="button" aria-current="page">
+              <svg class="icon"><use href="#i-calendar" /></svg>Lịch cá nhân
+              <span class="sr-only">Tổng số sự kiện <span id="navEventCount">0</span></span>
+            </button>
+            <button class="nav-button" id="navDashboard" type="button">
+              <svg class="icon"><use href="#i-chart" /></svg>Thu chi
+            </button>
+          </nav>
           <div class="sidebar-tools">
             <button
               type="button"
@@ -172,83 +155,14 @@
               <svg class="icon"><use href="#i-info" /></svg><span>Hướng dẫn &amp; riêng tư</span>
             </button>
           </div>
-          <div class="private-note">
-            <svg class="icon"><use href="#i-shield" /></svg
-            ><span id="storageMode">Dữ liệu trên thiết bị</span><span class="version">v1.0</span>
-          </div>
         </div>
-      </aside>
+      </header>
       <main id="main" class="main-content" tabindex="-1">
-        <div class="topbar">
-          <span class="workspace-label"
-            >Không gian cá nhân <span>/</span> <strong id="pageCrumb">Lịch</strong></span>
-          <span class="save-state" id="saveState" role="status"><span class="status-dot"></span>Đã sẵn sàng tự động lưu</span>
-        </div>
+        <h1 id="pageTitle" class="sr-only">Lịch cá nhân</h1>
         <div id="storageWarning" class="warning-banner" role="alert" hidden>
           <span id="storageMessage"></span
           ><button id="recoverRaw" class="text-button" type="button">Tải dữ liệu gốc</button>
         </div>
-        <header class="page-header">
-          <div>
-            <p id="pageSubtitle" class="page-subtitle">
-              Mỗi ngày một chút, cuộc sống cân bằng hơn.
-            </p>
-            <h1 id="pageTitle">Lịch của bạn</h1>
-          </div>
-          <button type="button" class="button primary" id="newEntry">
-            <svg class="icon"><use href="#i-plus" /></svg><span>Thêm mới</span>
-          </button>
-        </header>
-        <section class="summary-strip" aria-label="Tổng hợp thu chi">
-          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="incomeDetails">
-            <span class="metric-icon income"
-              ><svg class="icon"><use href="#i-arrow-down" /></svg
-            ></span>
-            <span class="metric-copy">
-              <span class="metric-label">Tổng thu <span class="metric-period">tháng này</span></span
-              ><strong id="totalIncome" class="income-text">0 ₫</strong>
-            </span>
-            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
-          </button>
-          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="expenseDetails">
-            <span class="metric-icon expense"
-              ><svg class="icon"><use href="#i-arrow-up" /></svg
-            ></span>
-            <span class="metric-copy">
-              <span class="metric-label">Tổng chi <span class="metric-period">tháng này</span></span
-              ><strong id="totalExpense">0 ₫</strong>
-            </span>
-            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
-          </button>
-          <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="balanceDetails">
-            <span class="metric-icon balance"
-              ><svg class="icon"><use href="#i-wallet" /></svg
-            ></span>
-            <span class="metric-copy">
-              <span class="metric-label">Số dư <span id="balancePeriod" class="metric-period">cuối tháng này</span></span
-              ><strong id="totalBalance">0 ₫</strong>
-            </span>
-            <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
-          </button>
-          <section class="summary-details" id="incomeDetails" aria-labelledby="incomeDetailsHeading" hidden>
-            <h2 id="incomeDetailsHeading">Nguồn thu trong kỳ</h2>
-            <p id="incomeExact"></p>
-            <dl class="summary-breakdown" id="incomeBreakdown"></dl>
-            <p id="noIncome" hidden>Chưa có khoản thu trong kỳ này.</p>
-          </section>
-          <section class="summary-details" id="expenseDetails" aria-labelledby="expenseDetailsHeading" hidden>
-            <h2 id="expenseDetailsHeading">Chi theo danh mục</h2>
-            <p id="expenseExact"></p>
-            <dl class="summary-breakdown" id="expenseBreakdown"></dl>
-            <p id="noExpense" hidden>Chưa có khoản chi trong kỳ này.</p>
-          </section>
-          <section class="summary-details" id="balanceDetails" aria-labelledby="balanceDetailsHeading" hidden>
-            <h2 id="balanceDetailsHeading">Số dư từng quỹ</h2>
-            <p id="balanceExact"></p>
-            <p id="balanceAsOf"></p>
-            <dl class="summary-breakdown" id="fundBreakdown"></dl>
-          </section>
-        </section>
         <div class="period-toolbar">
           <div class="date-navigation">
             <div class="period-selects">
@@ -266,60 +180,153 @@
             </div>
             <button class="button today-button" id="todayButton" type="button">Hôm nay</button>
           </div>
-          <div id="calendarLegend" class="calendar-legend">
-            <span><i class="legend-dot personal-dot"></i>Cá nhân</span
-            ><span><i class="legend-dot holiday-dot"></i>Ngày lễ</span
-            ><span class="lunar-indicator"
-              ><svg class="icon"><use href="#i-moon" /></svg>Âm lịch Việt Nam</span
-            >
-          </div>
           <div class="segmented" id="periodMode" role="group" aria-label="Phạm vi thống kê" hidden>
             <button type="button" data-period="month" class="active" aria-pressed="true">
               Theo tháng</button
             ><button type="button" data-period="year" aria-pressed="false">Theo năm</button>
           </div>
-        </div>
-        <section id="calendarView" aria-label="Lịch tháng">
-          <div class="calendar-panel">
-            <div class="weekdays" aria-hidden="true">
-              <span>Thứ 2</span><span>Thứ 3</span><span>Thứ 4</span><span>Thứ 5</span
-              ><span>Thứ 6</span><span>Thứ 7</span><span class="sunday-label">Chủ nhật</span>
-            </div>
-            <div id="calendarGrid" class="calendar-grid" role="group" aria-label="Các ngày trong tháng"></div>
-            <div class="calendar-caption">
-              <span
-                ><svg class="icon"><use href="#i-info" /></svg>Chọn một ngày để lên lịch hoặc ghi
-                thu chi.</span
-              ><span id="calendarCount">0 sự kiện trong tháng</span>
-            </div>
+          <div class="entry-actions">
+            <button type="button" id="quickMoney" class="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-wallet" /></svg>Ghi thu chi
+            </button>
+            <button type="button" class="button primary" id="newEntry">
+              <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg><span>Thêm sự kiện</span>
+            </button>
           </div>
-          <div class="below-calendar">
+        </div>
+        <div class="workspace">
+          <section id="calendarView" aria-label="Lịch tháng">
+            <div class="calendar-panel">
+              <div class="weekdays" aria-hidden="true">
+                <span>Thứ 2</span><span>Thứ 3</span><span>Thứ 4</span><span>Thứ 5</span
+                ><span>Thứ 6</span><span>Thứ 7</span><span class="sunday-label">Chủ nhật</span>
+              </div>
+              <div id="calendarGrid" class="calendar-grid" role="group" aria-label="Các ngày trong tháng"></div>
+              <div class="calendar-caption">
+                <div class="calendar-legend">
+                  <span><i class="legend-dot personal-dot"></i>Sự kiện</span>
+                  <span><i class="legend-dot holiday-dot"></i>Ngày lễ</span>
+                  <span id="recurringLegend" hidden><i class="legend-dot recurring-dot"></i>Định kỳ</span>
+                </div>
+                <button type="button" id="lunarToggle" role="switch" aria-checked="true" aria-controls="calendarGrid">
+                  <svg class="icon" aria-hidden="true"><use href="#i-moon" /></svg>Âm lịch<span class="switch-track"></span>
+                </button>
+              </div>
+            </div>
+          </section>
+          <div class="overview">
+            <button type="button" class="today-note" id="todayNoteButton" title="Mở chi tiết hôm nay" aria-haspopup="dialog">
+              <svg class="today-scene" viewBox="0 0 344 154" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="mist">
+                    <stop offset=".43" stop-color="white" stop-opacity="0" />
+                    <stop offset=".72" stop-color="white" />
+                  </linearGradient>
+                  <mask id="horizon"><rect width="344" height="154" fill="url(#mist)" /></mask>
+                  <linearGradient id="lake" x2="0" y2="1">
+                    <stop stop-color="#c3e5da" />
+                    <stop offset="1" stop-color="#89c8bf" />
+                  </linearGradient>
+                </defs>
+                <g mask="url(#horizon)">
+                  <circle class="scene-sun" cx="275" cy="53" r="25" fill="#ffda94" />
+                  <path fill="#fff" opacity=".72" d="M211 49q2-7 12-6c5-12 22-9 24 2q10-1 12 4zm84-29q4-6 10-4c5-10 17-9 20-1q7-2 11 5z"/>
+                  <path fill="#b0dbcb" d="M92 110V88q30-31 58-16t33 1q20-22 31-18c15 4 16 32 38 16q27-17 46 2l46-16v53z"/>
+                  <path fill="#83c4b3" d="M96 111V87c47-29 49 11 85-6 47-23 54 17 86-4 12-7 16-26 30-21 8 3 10-5 16-11q15-19 31-10v76z"/>
+                  <path fill="#52aa9c" d="M96 112V92c42-29 64 8 99 4s43-21 70-10c14 6 22 0 30-6 23-16 22-24 49-22v54z"/>
+                  <path fill="url(#lake)" d="M96 103h248v51H96z"/>
+                  <path fill="#2f8b80" d="M344 67c-24-1-35 11-41 19-8 10-23 10-39 15l-13 3 93 1zM111 107l3-19q27-9 50 5t45 11l18 3z"/>
+                  <g fill="none" stroke-linecap="round">
+                    <path stroke="#fff" opacity=".76" d="M226 109h44m11 0h14m-95 5h34m7 16h51m-63 6h37m-88-12h34m71-9h25m-63 6h-15m-21 21h26"/>
+                    <path stroke="#267a70" stroke-width="1.5" d="M218 25q5-1 8 4 1-5 6-6m-29 14q4-1 6 3 1-4 5-4m21-19q3-1 5 2 1-3 4-4"/>
+                  </g>
+                  <g transform="translate(268 121)">
+                    <path stroke="#285d5b" d="M0 0v-22" />
+                    <path fill="#fef9e3" d="M-1-22C-4-15-10-12-10-3h9z"/>
+                    <path fill="#e8a451" d="M2-17v14h9z"/>
+                    <path fill="#19595b" d="M-15-2q12 2 30 0l-5 5H-10z"/>
+                  </g>
+                  <path fill="#247a73" d="M344 96c-19 2-18 19-36 21s-9 4-16 6l52-1z"/>
+                </g>
+                <path fill="#53a99b" d="M0 141q40 13 92 5 30-6 73 0t47 8H0zm344-19q-28 0-41 7t-49 14-30 11h120z"/>
+                <path fill="#176f65" d="M0 145q58 3 86 9H0zm344-17c-20 3-32 7-47 15-15 7-37 5-46 11h93z"/>
+              </svg>
+              <span class="today-label">Hôm nay</span>
+              <span class="today-note-date">
+                <strong id="todayNumber"></strong><span id="todayWords"></span>
+              </span>
+              <span id="todayLunar"></span>
+            </button>
+            <section class="summary-strip" aria-label="Tổng hợp thu chi">
+              <div class="summary-heading">
+                <h2 id="summaryHeading">Thu chi tháng này</h2>
+                <button class="text-button" id="openDashboard" type="button" aria-label="Mở tổng quan thu chi">
+                  Chi tiết<svg class="icon"><use href="#i-arrow-right" /></svg>
+                </button>
+              </div>
+              <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="incomeDetails">
+                <span class="metric-icon income"
+                  ><svg class="icon"><use href="#i-arrow-down" /></svg
+                ></span>
+                <span class="metric-copy">
+                  <span class="metric-label">Tổng thu <span class="metric-period">tháng này</span></span
+                  ><strong id="totalIncome" class="income-text">0 ₫</strong>
+                </span>
+                <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+              </button>
+              <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="expenseDetails">
+                <span class="metric-icon expense"
+                  ><svg class="icon"><use href="#i-arrow-up" /></svg
+                ></span>
+                <span class="metric-copy">
+                  <span class="metric-label">Tổng chi <span class="metric-period">tháng này</span></span
+                  ><strong id="totalExpense" class="expense-text">0 ₫</strong>
+                </span>
+                <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+              </button>
+              <button type="button" class="summary-item summary-toggle" aria-expanded="false" aria-controls="balanceDetails">
+                <span class="metric-icon balance"
+                  ><svg class="icon"><use href="#i-wallet" /></svg
+                ></span>
+                <span class="metric-copy">
+                  <span class="metric-label">Số dư <span id="balancePeriod" class="metric-period">cuối tháng này</span></span
+                  ><strong id="totalBalance">0 ₫</strong>
+                </span>
+                <svg class="icon summary-chevron" aria-hidden="true"><use href="#i-down" /></svg>
+              </button>
+              <section class="summary-details" id="incomeDetails" aria-labelledby="incomeDetailsHeading" hidden>
+                <h2 id="incomeDetailsHeading">Nguồn thu trong kỳ</h2>
+                <p id="incomeExact"></p>
+                <dl class="summary-breakdown" id="incomeBreakdown"></dl>
+                <p id="noIncome" hidden>Chưa có khoản thu trong kỳ này.</p>
+              </section>
+              <section class="summary-details" id="expenseDetails" aria-labelledby="expenseDetailsHeading" hidden>
+                <h2 id="expenseDetailsHeading">Chi theo danh mục</h2>
+                <p id="expenseExact"></p>
+                <dl class="summary-breakdown" id="expenseBreakdown"></dl>
+                <p id="noExpense" hidden>Chưa có khoản chi trong kỳ này.</p>
+              </section>
+              <section class="summary-details" id="balanceDetails" aria-labelledby="balanceDetailsHeading" hidden>
+                <h2 id="balanceDetailsHeading">Số dư từng quỹ</h2>
+                <p id="balanceExact"></p>
+                <p id="balanceAsOf"></p>
+                <dl class="summary-breakdown" id="fundBreakdown"></dl>
+              </section>
+            </section>
             <section class="upcoming-panel" aria-labelledby="upcomingHeading">
               <div class="section-heading">
                 <h2 id="upcomingHeading">Sắp tới trong tháng</h2>
                 <span class="quiet-label" id="upcomingCount"></span>
               </div>
               <div id="upcomingList"></div>
-              <nav id="upcomingPages" class="entry-pagination" aria-label="Phân trang sự kiện và ngày lễ" hidden>
+              <nav id="upcomingPages" class="entry-pagination" aria-label="Phân trang lịch trong tháng" hidden>
                 <button type="button" class="button small" id="previousUpcoming">Trước</button>
                 <span id="upcomingStatus" class="entry-pagination-status" aria-live="polite"></span>
                 <button type="button" class="button small" id="nextUpcoming">Tiếp</button>
               </nav>
             </section>
-            <section class="insight-panel">
-              <span class="insight-icon"
-                ><svg class="icon"><use href="#i-wallet" /></svg
-              ></span>
-              <div>
-                <h2>Từng khoản nhỏ, bức tranh lớn.</h2>
-                <p id="calendarInsight">Ghi lại thu chi mỗi ngày để hiểu hơn thói quen của bạn.</p>
-                <button type="button" id="openDashboard" class="text-button">
-                  Xem tổng quan thu chi<svg class="icon"><use href="#i-right" /></svg>
-                </button>
-              </div>
-            </section>
           </div>
-        </section>
+        </div>
         <section id="dashboardView" aria-label="Tổng quan thu chi" hidden>
           <div class="analytics-grid">
             <section class="panel spending-panel">
@@ -344,7 +351,7 @@
             </section>
             <section class="panel cashflow-panel">
               <div class="section-heading">
-                <h2>Dòng tiền của bạn</h2>
+                <h2>Dòng tiền</h2>
                 <svg class="icon"><use href="#i-chart" /></svg>
               </div>
               <div class="chart-legend">
@@ -431,8 +438,8 @@
           </section>
         </section>
         <footer class="page-footer">
-          <span>Chậm lại một nhịp. Chủ động mỗi ngày.</span
-          ><button type="button" id="backupReminder" class="text-button">
+          <span class="save-state" id="saveState" role="status"></span>
+          <button type="button" id="backupReminder" class="text-button">
             <svg class="icon"><use href="#i-shield" /></svg
             ><span id="backupLabel">Chưa có bản sao lưu · Xuất dữ liệu</span>
           </button>
@@ -492,10 +499,10 @@
             </div>
             <label for="eventTitle">Tên sự kiện <span class="required">*</span></label
             ><input
-              id="eventTitle"
+              id="eventTitle" aria-describedby="eventError"
               type="text"
               maxlength="120"
-              placeholder="Bạn có kế hoạch gì hôm nay?"
+              placeholder="Ví dụ: Họp nhóm"
               required
             >
             <div class="form-row">
@@ -506,11 +513,11 @@
               <fieldset class="color-field">
                 <legend>Nhãn màu</legend>
                 <div class="color-options">
-                  <label title="Xanh olive"
+                  <label title="Xanh ngọc"
                     ><input type="radio" name="eventColor" value="olive" checked ><span
                       class="color-swatch olive"
                     ></span
-                    ><span class="sr-only">Xanh olive</span></label
+                    ><span class="sr-only">Xanh ngọc</span></label
                   ><label title="Xanh dương"
                     ><input type="radio" name="eventColor" value="blue" ><span
                       class="color-swatch blue"
@@ -585,7 +592,7 @@
               ><span>VND</span>
             </div>
             <p id="amountHint" class="field-hint">
-              Nhập số nguyên dương, ví dụ 200,000. Tối đa 999,999,999,999đ.
+              Nhập số tiền bằng đồng, ví dụ 200000.
             </p>
             <label for="category" id="categoryLabel">Mục chi</label
             ><select id="category" required></select
@@ -715,7 +722,7 @@
           <svg class="icon"><use href="#i-close" /></svg>
         </button>
       </div>
-      <h2 id="importHeading">Đón dữ liệu trở lại.</h2>
+      <h2 id="importHeading">Nhập dữ liệu</h2>
       <p class="modal-description">
         Chọn tệp sao lưu .json hoặc tệp mã hóa .vflow của Vanh Flow.
       </p>
@@ -784,9 +791,9 @@
           <svg class="icon"><use href="#i-close" /></svg>
         </button>
       </div>
-      <h2 id="helpHeading">Một không gian của riêng bạn.</h2>
+      <h2 id="helpHeading">Hướng dẫn và riêng tư</h2>
       <div class="help-copy">
-        <h3>Chạm vào ngày, bắt đầu ghi lại.</h3>
+        <h3>Lịch và thu chi</h3>
         <p>
           Thêm, sửa hoặc xóa sự kiện và thu chi trong chi tiết ngày. Trên lịch dùng các phím mũi tên
           để đổi ngày, Enter để mở. Chọn tháng/năm để đi nhanh đến ngày cần xem.
@@ -796,7 +803,7 @@
           định kỳ. Chạm vào ngày để xem chi tiết. Chạm vào Tổng thu, Tổng chi hoặc Số dư để
           xem số tiền chính xác.
         </p>
-        <h3>Riêng tư, nhưng hãy sao lưu.</h3>
+        <h3>Sao lưu dữ liệu</h3>
         <p>
           Dữ liệu lưu trong trình duyệt hiện tại. Dùng tệp sao lưu JSON để mang dữ liệu sang thiết bị khác.
         </p>
@@ -804,12 +811,12 @@
           Nhấn <strong>Xuất dữ liệu</strong> thường xuyên. Để đổi thiết bị, chuyển tệp .json và chọn
           <strong>Nhập dữ liệu</strong>. Dùng <strong>Sao lưu mã hóa</strong> để bảo vệ tệp bằng mật khẩu.
         </p>
-        <h3>Âm lịch đúng múi giờ Việt Nam.</h3>
+        <h3>Âm lịch Việt Nam</h3>
         <p>
-          Lịch âm tính theo UTC+7, hỗ trợ đầy đủ 2020–2050, bao gồm tháng nhuận. Ngày lễ là các ngày
+          Bật hoặc tắt ngày âm ở cuối lịch tháng. Lịch âm tính theo UTC+7, hỗ trợ 2020–2050, bao gồm tháng nhuận. Ngày lễ là các ngày
           kỷ niệm, không phải lịch nghỉ bù hay quy định nghỉ lễ chính thức.
         </p>
-        <h3>Lưu khi mất kết nối.</h3>
+        <h3>Sử dụng khi mất kết nối</h3>
         <p>
           Bạn có thể tiếp tục lưu sau khi tải trang. Mở lại hoặc tải lại trang cần kết nối.
         </p>

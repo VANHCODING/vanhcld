@@ -121,6 +121,7 @@ const NhipCore = (() => {
       ensure(Array.isArray(records) && records.length <= limit, 'Danh sách kế hoạch không hợp lệ hoặc quá dài.');
       return records;
     };
+    const checkedDates = new Set();
     const readRecords = (records, reader) => {
       const ids = new Set();
       return records.map((record) => {
@@ -134,7 +135,10 @@ const NhipCore = (() => {
             !ids.has(record.id),
           'ID dữ liệu không hợp lệ hoặc bị trùng.',
         );
-        ensure(supportedDate(record.date), 'Ngày phải hợp lệ và thuộc giai đoạn 2020–2050.');
+        if (!checkedDates.has(record.date)) {
+          ensure(supportedDate(record.date), 'Ngày phải hợp lệ và thuộc giai đoạn 2020–2050.');
+          checkedDates.add(record.date);
+        }
         ids.add(record.id);
         return { id: record.id, date: record.date, ...reader(record) };
       });
@@ -202,6 +206,8 @@ const NhipCore = (() => {
     });
     const theme = input.settings?.theme ?? 'light';
     ensure(['light', 'dark', 'system'].includes(theme), 'Chế độ giao diện không hợp lệ.');
+    const showLunar = input.settings?.showLunar ?? true;
+    ensure(typeof showLunar === 'boolean', 'Tùy chọn âm lịch không hợp lệ.');
     const lastBackupAt = input.meta?.lastBackupAt ?? null;
     ensure(
       lastBackupAt === null ||
@@ -217,7 +223,7 @@ const NhipCore = (() => {
       transactions,
       budgets,
       recurring,
-      settings: { theme },
+      settings: showLunar ? { theme } : { theme, showLunar },
       meta: { lastBackupAt },
     };
   }
@@ -328,7 +334,17 @@ const NhipCore = (() => {
       .replaceAll('Đ', 'D')
       .toLowerCase();
   }
-  function filterTransactions(transactions, { query = '', type = '', category = '', fund = '' } = {}) {
+  function transactionText(transaction) {
+    const typeLabel = { income: 'Thu nhập khoản thu', expense: 'Chi tiêu khoản chi', transfer: 'Chuyển quỹ' }[transaction.type];
+    const categoryLabel = CATEGORIES.find(({ id }) => id === transaction.category)?.name ?? '';
+    const funds = FUNDS.filter(({ id }) => id === fundId(transaction) || id === transaction.toFund);
+    const [year, month, day] = transaction.date.split('-');
+    return searchText(
+      `${transaction.note} ${typeLabel} ${categoryLabel} ${funds.map(({ name }) => name).join(' ')} ${transaction.date} ${day}/${month}/${year} ${Number(day)}/${Number(month)}/${year} ${transaction.amount}`,
+    );
+  }
+  // Các bản ghi từ validateData là đối tượng mới mỗi lần lưu hoặc đồng bộ.
+  function filterTransactions(transactions, { query = '', type = '', category = '', fund = '' } = {}, searchIndex) {
     const terms = searchText(query).trim().split(/\s+/).filter(Boolean).map((term) => ({
       term,
       ungrouped: /^\d{1,3}(?:[.,]\d{3})+$/.test(term) ? term.replace(/[.,]/g, '') : '',
@@ -339,13 +355,11 @@ const NhipCore = (() => {
             (category && transaction.category !== category) ||
             (fund && fundId(transaction) !== fund && transaction.toFund !== fund)) return false;
         if (!terms.length) return true;
-        const typeLabel = { income: 'Thu nhập khoản thu', expense: 'Chi tiêu khoản chi', transfer: 'Chuyển quỹ' }[transaction.type];
-        const categoryLabel = CATEGORIES.find(({ id }) => id === transaction.category)?.name ?? '';
-        const funds = FUNDS.filter(({ id }) => id === fundId(transaction) || id === transaction.toFund);
-        const [year, month, day] = transaction.date.split('-');
-        const searchable = searchText(
-          `${transaction.note} ${typeLabel} ${categoryLabel} ${funds.map(({ name }) => name).join(' ')} ${transaction.date} ${day}/${month}/${year} ${Number(day)}/${Number(month)}/${year} ${transaction.amount}`,
-        );
+        let searchable = searchIndex?.get(transaction);
+        if (searchable === undefined) {
+          searchable = transactionText(transaction);
+          searchIndex?.set(transaction, searchable);
+        }
         return terms.every(({ term, ungrouped }) =>
           searchable.includes(term) || (ungrouped && searchable.includes(ungrouped)));
       })
