@@ -15,6 +15,9 @@ const files = [
   'assets/lunar.js',
   'assets/responsive.css',
   'assets/styles.css',
+  'assets/sync.css',
+  'assets/sync.js',
+  'assets/sync-ui.js',
 ];
 
 module.exports = files;

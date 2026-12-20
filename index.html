@@ -2,30 +2,36 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" >
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" >
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://*.workers.dev/v1/sync http://127.0.0.1:8787/v1/sync; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" >
     <meta name="referrer" content="no-referrer" >
     <meta name="viewport" content="width=device-width, initial-scale=1" >
     <meta name="theme-color" content="#f5f8f8" >
     <meta
       name="description"
-      content="Vanh Flow — Lịch cá nhân và sổ thu chi. Theo dõi từng ngày, cân bằng cuộc sống. Riêng tư, không tài khoản, không máy chủ."
+      content="Vanh Flow — Lịch cá nhân và sổ thu chi. Lưu trên thiết bị và tùy chọn đồng bộ mã hóa giữa các thiết bị."
     >
     <title>Vanh Flow — Lịch &amp; thu chi cá nhân</title>
     <link rel="icon" href="./assets/favicon.svg" type="image/svg+xml" >
     <link rel="preload" href="./assets/fonts/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="./assets/styles.css" >
-    <link rel="stylesheet" href="./assets/components.css" >
+    <link rel="stylesheet" href="./assets/components.css?v=1.1.0" >
     <link rel="stylesheet" href="./assets/responsive.css" >
-    <script src="./assets/core.js" defer></script>
+    <link rel="stylesheet" href="./assets/sync.css" >
+    <script src="./assets/core.js?v=1.1.0" defer></script>
     <script src="./assets/lunar-data.js" defer></script>
     <script src="./assets/lunar.js" defer></script>
     <script src="./assets/charts.js" defer></script>
     <script src="./assets/backup.js" defer></script>
-    <script src="./assets/app.js" defer></script>
+    <script src="./assets/sync.js" defer></script>
+    <script src="./assets/sync-ui.js" defer></script>
+    <script src="./assets/app.js?v=1.1.0" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main">Đến nội dung chính</a>
     <svg class="svg-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="i-sync" viewBox="0 0 24 24">
+        <path d="M5 17a4.5 4.5 0 0 1-.2-8.8A7.2 7.2 0 0 1 18.6 8a4.6 4.6 0 0 1 .4 9M8 14l4-4 4 4m-4-4v11" />
+      </symbol>
       <symbol id="i-calendar" viewBox="0 0 24 24">
         <rect x="3" y="5" width="18" height="16" rx="3" />
         <path d="M7 3v4m10-4v4M3 11h18m-13 4h2m4 0h2m-8 3h2" />
@@ -119,6 +125,9 @@
             </button>
           </nav>
           <div class="sidebar-tools">
+            <button type="button" id="syncButton" class="utility-button" title="Đồng bộ thiết bị" aria-label="Đồng bộ thiết bị">
+              <svg class="icon" aria-hidden="true"><use href="#i-sync" /></svg><span>Đồng bộ</span>
+            </button>
             <button
               type="button"
               id="exportButton"
@@ -439,6 +448,7 @@
         </section>
         <footer class="page-footer">
           <span class="save-state" id="saveState" role="status"></span>
+          <button type="button" class="text-button" id="syncFooter" hidden>Đồng bộ</button>
           <button type="button" id="backupReminder" class="text-button">
             <svg class="icon"><use href="#i-shield" /></svg
             ><span id="backupLabel">Chưa có bản sao lưu · Xuất dữ liệu</span>
@@ -446,6 +456,42 @@
         </footer>
       </main>
     </div>
+    <dialog id="syncDialog" class="center-dialog" aria-labelledby="syncTitle">
+      <div class="modal-heading">
+        <span class="modal-icon"><svg class="icon"><use href="#i-sync" /></svg></span>
+        <button type="button" class="icon-button" data-close="syncDialog" aria-label="Đóng đồng bộ">
+          <svg class="icon"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <h2 id="syncTitle">Đồng bộ thiết bị</h2>
+      <div class="sync-state">
+        <strong id="syncStatus" role="status"></strong>
+        <small id="syncCount"></small>
+      </div>
+      <p class="form-error" id="syncError" role="alert" hidden></p>
+      <form id="syncConnect" autocomplete="off">
+        <p class="modal-description">Dùng cùng một mã trên web, máy tính và điện thoại. Khi kết nối, ứng dụng sẽ gộp lịch, mốc nhắc, thu chi, ngân sách và khoản định kỳ.</p>
+        <label for="syncCode">Mã ghép nối</label>
+        <input id="syncCode" type="password" required autocomplete="off" autocapitalize="off"
+          placeholder="VF1|…" maxlength="256" aria-describedby="syncNote" >
+        <p class="sync-note" id="syncNote">Mã được tạo khi thiết lập máy chủ riêng. Ai có mã cũng có thể đọc và sửa dữ liệu. Hãy sao lưu trước lần kết nối đầu tiên.</p>
+        <button id="syncJoin" class="button primary full-width" type="submit">Kết nối và gộp dữ liệu</button>
+      </form>
+      <div id="syncActions" hidden>
+        <section id="syncConflict" hidden>
+          <h3 id="conflictTitle"></h3>
+          <p id="conflictLocal"></p>
+          <button id="chooseLocal" class="button full-width" type="button">Giữ bản trên máy này</button>
+          <p id="conflictRemote"></p>
+          <button id="chooseRemote" class="button full-width" type="button">Dùng bản trên máy chủ</button>
+        </section>
+        <p class="modal-description">Dữ liệu được mã hóa trên thiết bị. Khi đang mở, ứng dụng tự gửi thay đổi và kiểm tra bản mới sau mỗi 20 giây. Thao tác xóa cũng được đồng bộ.</p>
+        <div class="modal-actions">
+          <button id="syncDisconnect" class="text-button" type="button">Ngắt kết nối</button>
+          <button id="syncNow" class="button primary" type="button">Đồng bộ ngay</button>
+        </div>
+      </div>
+    </dialog>
     <dialog id="dayDialog" class="day-dialog" aria-labelledby="dayHeading">
       <div class="drawer-header">
         <div>
@@ -536,6 +582,20 @@
                   >
                 </div>
               </fieldset>
+            </div>
+            <div id="reminderField" hidden>
+              <label for="eventReminder">Nhắc trên ứng dụng</label>
+              <select id="eventReminder" aria-describedby="webReminderHint">
+                <option value="">Không nhắc</option>
+                <option value="0">Đúng giờ</option>
+                <option value="5">Trước 5 phút</option>
+                <option value="10">Trước 10 phút</option>
+                <option value="15">Trước 15 phút</option>
+                <option value="30">Trước 30 phút</option>
+                <option value="60">Trước 1 giờ</option>
+                <option value="1440">Trước 1 ngày</option>
+              </select>
+              <p id="webReminderHint" class="sync-note">Ứng dụng Windows và Android sẽ nhắc sau khi nhận lịch. Sự kiện cả ngày lấy mốc 08:00.</p>
             </div>
             <label for="eventNotes">Ghi chú</label
             ><textarea
@@ -803,6 +863,8 @@
           định kỳ. Chạm vào ngày để xem chi tiết. Chạm vào Tổng thu, Tổng chi hoặc Số dư để
           xem số tiền chính xác.
         </p>
+        <h3>Đồng bộ thiết bị</h3>
+        <p>Nhấn biểu tượng đám mây và nhập cùng một mã ghép nối trên từng thiết bị. Khi chưa kết nối, dữ liệu chỉ lưu tại đây. Sau khi kết nối, mọi thay đổi đã lưu, kể cả xóa, sẽ được đồng bộ khi có mạng. Ngắt kết nối giữ lại dữ liệu hiện có.</p>
         <h3>Sao lưu dữ liệu</h3>
         <p>
           Dữ liệu lưu trong trình duyệt hiện tại. Dùng tệp sao lưu JSON để mang dữ liệu sang thiết bị khác.

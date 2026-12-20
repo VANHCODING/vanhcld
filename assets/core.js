@@ -5,6 +5,7 @@ const NhipCore = (() => {
   const MAX_YEAR = 2050;
   const MAX_AMOUNT = 999999999999;
   const STORAGE_KEY = 'nhip.personal.v1';
+  const REMINDER_MINUTES = [0, 5, 10, 15, 30, 60, 1440];
   const currencyFormatter = new Intl.NumberFormat('vi-VN');
   const COLORS = ['olive', 'blue', 'rose', 'amber'];
   const CATEGORIES = [
@@ -150,11 +151,14 @@ const NhipCore = (() => {
         'Giờ sự kiện không hợp lệ.',
       );
       ensure(COLORS.includes(event.color), 'Nhãn màu không hợp lệ.');
+      const reminder = Object.hasOwn(event, 'reminderMinutes');
+      ensure(!reminder || REMINDER_MINUTES.includes(event.reminderMinutes), 'Mốc nhắc không hợp lệ.');
       return {
         title: text(event.title, 120, 'Tiêu đề', true),
         time: event.time,
         color: event.color,
         notes: text(event.notes, 1000, 'Ghi chú'),
+        ...(reminder ? { reminderMinutes: event.reminderMinutes } : {}),
       };
     });
     const transactions = readRecords(input.transactions, (transaction) => {
@@ -373,6 +377,7 @@ const NhipCore = (() => {
     MAX_YEAR,
     MAX_AMOUNT,
     STORAGE_KEY,
+    REMINDER_MINUTES,
     COLORS,
     CATEGORIES,
     FUNDS,

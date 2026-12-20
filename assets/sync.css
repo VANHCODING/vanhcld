@@ -1,0 +1,51 @@
+#syncButton {
+  position: relative;
+}
+#syncButton:not([data-state="off"])::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 22px;
+  width: 8px;
+  height: 8px;
+  background: var(--olive);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+#syncButton[data-state="busy"]::after { background: var(--gold); }
+#syncButton[data-state="issue"]::after { background: var(--expense); }
+#syncButton[data-state="ok"], #syncFooter { color: var(--olive); }
+.sync-state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--subtle);
+  color: var(--olive);
+  padding: 12px 14px;
+  font-size: 13px;
+  margin: 15px 0;
+  border-radius: 9px;
+}
+.sync-state small, .sync-note, #conflictLocal, #conflictRemote {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.sync-note { margin: 9px 0 20px; }
+#syncConflict { margin: 18px 0; }
+#syncConflict p { margin: 15px 0 6px; }
+#syncActions .modal-actions { justify-content: space-between; }
+#syncDisconnect { color: var(--expense); }
+@media (max-width: 1199px) {
+  #syncButton span { display: none; }
+}
+@media (max-width: 760px) {
+  #syncButton:not([data-state="off"])::after { left: calc(50% + 3px); }
+}
+@media (max-width: 380px) {
+  .sidebar-tools .utility-button { min-width: 33px; }
+  .sidebar-tools #themeButton { margin-left: 0; }
+}

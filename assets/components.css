@@ -702,7 +702,8 @@ fieldset legend {
   font-weight: 600;
   font-size: 12.5px;
 }
-form > label {
+form > label,
+#reminderField label {
   display: block;
   margin: 14px 0 6px;
 }

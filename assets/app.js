@@ -55,6 +55,7 @@
   let filterCache = null;
   const searchIndex = new WeakMap();
   let toastTimer;
+  let deviceSync;
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -260,6 +261,7 @@
       element('span', 'status-dot'),
       document.createTextNode('Đã lưu trên thiết bị'),
     );
+    deviceSync?.saved();
     render();
   }
   function setTheme() {
@@ -943,6 +945,7 @@
   }
   function resetEventForm() {
     $('#eventForm').reset();
+    $('#reminderField').hidden = !deviceSync?.connected();
     $('#eventTitle').removeAttribute('aria-invalid');
     eventEdit = null;
     eventSnapshot = '';
@@ -1188,6 +1191,8 @@
     eventSnapshot = JSON.stringify(event);
     $('#eventTitle').value = event.title;
     $('#eventTime').value = event.time;
+    $('#eventReminder').value = event.reminderMinutes ?? '';
+    if (event.reminderMinutes !== undefined) $('#reminderField').hidden = false;
     $('#eventNotes').value = event.notes;
     document.querySelector(`input[name="eventColor"][value="${event.color}"]`).checked = true;
     $('#eventFormHeading').textContent = 'Chỉnh sửa sự kiện';
@@ -1273,6 +1278,8 @@
         color: $('input[name="eventColor"]:checked').value,
         notes: $('#eventNotes').value,
       };
+      const minutes = $('#eventReminder').value;
+      if (minutes !== '') record.reminderMinutes = Number(minutes);
       const events = eventEdit
         ? data.events.map((item) => (item.id === eventEdit ? record : item))
         : [...data.events, record];
@@ -1772,6 +1779,7 @@
       });
     }
     bindBackdropClose($('#helpDialog'));
+    bindBackdropClose($('#syncDialog'));
     for (const dialog of [$('#budgetDialog'), $('#recurringDialog')]) {
       bindBackdropClose(dialog, () => true, () => closePlanningDialog(dialog));
       dialog.addEventListener('cancel', (event) => {
@@ -1961,6 +1969,27 @@
     });
     refreshDate();
     render();
+    deviceSync = VanhSyncUI.start(core, {
+      read(base) {
+        if (storageFault || localStorage.getItem(core.STORAGE_KEY) !== loadedRaw)
+          throw new Error('Chưa đọc được bản lưu mới nhất. Hãy kiểm tra bộ nhớ và tải lại.');
+        if (loadedRaw === null && VanhSync.count(base))
+          throw new Error('Không tìm thấy bản lưu trên máy. Hãy kết nối lại để tải dữ liệu.');
+        return VanhSync.records(data);
+      },
+      validate(records) {
+        return VanhSync.records(validateSave({ ...data, ...records }));
+      },
+      apply(records) {
+        // Use the normal storage and render path, preserving preferences and drafts.
+        commit({ ...data, ...records });
+      },
+      confirmDisconnect: () => ask(
+        'Ngắt đồng bộ trên thiết bị này?',
+        'Dữ liệu hiện có trên máy và máy chủ được giữ lại. Các thay đổi chưa gửi sẽ chỉ còn trên máy. Bạn cần mã để kết nối lại.',
+        'Ngắt kết nối',
+      ),
+    });
   }
   boot();
 })();

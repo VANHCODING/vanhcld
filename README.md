@@ -4,6 +4,17 @@ Vanh Flow là tên mới của Nhịp. Khóa localStorage `nhip.personal.v1` và
 
 Ứng dụng HTML/CSS/JavaScript thuần, giao diện tiếng Việt và không cần build. Dữ liệu lưu trên thiết bị và có thể sao lưu thành tệp JSON.
 
+## Đồng bộ giữa web, Windows và Android
+
+1. Mở bản web ở địa chỉ quen dùng. Sao lưu dữ liệu trên từng thiết bị trước lần ghép nối đầu tiên.
+2. Chọn biểu tượng đám mây **Đồng bộ**, dán mã ghép nối riêng rồi chọn **Kết nối và gộp dữ liệu**. Sau khi hiện **Đã đồng bộ**, lặp lại trên các thiết bị còn lại với cùng mã. Giữ kín mã vì ai có mã đều đọc và thay đổi được dữ liệu.
+3. Ứng dụng gộp theo ID, bao gồm lịch, mốc nhắc, thu chi, ngân sách và khoản định kỳ. Các mục được tạo độc lập có ID khác nhau sẽ được giữ riêng. Giao diện, tùy chọn lịch âm, bản nháp và thời điểm sao lưu giữ riêng trên từng thiết bị.
+4. Khi đang mở, ứng dụng gửi thay đổi sau khi lưu và kiểm tra bản mới khoảng 20 giây một lần. Lúc mất mạng, dữ liệu vẫn lưu cục bộ. Mở lại ứng dụng khi có mạng để cập nhật. Trên Android, mở ứng dụng để nhận lịch mới và cho phép thông báo. Web chỉ thiết lập mốc nhắc cho app.
+5. Nếu hai nơi sửa cùng một mục theo hai cách khác nhau, mở **Đồng bộ** và chọn phiên bản cần giữ. Thao tác xóa và nhập thay thế cũng đồng bộ. Hãy giữ tệp sao lưu riêng để có thể khôi phục.
+6. **Ngắt kết nối** gỡ khóa ở thiết bị hiện tại. Bản trên máy và trên dịch vụ vẫn còn. Khi ghép lại, các mục còn trên máy sẽ được gộp lại.
+
+Dữ liệu đồng bộ được mã hóa bằng AES-GCM trên thiết bị. Máy chủ lưu bản mã hóa mới nhất và số phiên bản. Mã ghép nối không nằm trong tệp xuất hoặc mã web. Thiết bị đã kết nối lưu khóa và bản đối chiếu trong IndexedDB cùng với dữ liệu cục bộ của ứng dụng.
+
 ## Chạy ngay
 
 ```sh
@@ -67,7 +78,7 @@ Các thao tác thêm/sửa được xác nhận bằng nút **Thêm sự kiện 
 
 Xóa dữ liệu trang web có thể làm mất bản lưu trên thiết bị. Tệp JSON thường và bản đang dùng trong localStorage lưu dưới dạng văn bản. Phần mềm độc hại, tiện ích có quyền trên trang, người truy cập được hồ sơ trình duyệt hoặc mã chạy cùng origin (giao thức, hostname và cổng) vẫn có thể đọc bản đang dùng. Dùng origin riêng cho Vanh Flow nếu các web cùng miền có mã từ nguồn khác.
 
-Trang tự phục vụ script, CSS và font. Content Security Policy chặn script nội tuyến và các kết nối do JavaScript khởi tạo. Máy chủ xem thử đặt header chống nhúng; bản tĩnh cũng chỉ khởi tạo ứng dụng khi mở trong tab riêng. Khi xuất bản, dùng HTTPS và để các tệp sao lưu trong thư mục riêng, ngoài tệp nguồn công khai.
+Trang tự phục vụ script, CSS và font. Content Security Policy chặn script nội tuyến và giới hạn kết nối của mã web ở đường dẫn đồng bộ trên Workers và máy chủ thử nghiệm cục bộ. Khi chưa ghép nối, ứng dụng không tự gửi dữ liệu. Dùng HTTPS và để các tệp sao lưu, mã ghép nối bên ngoài thư mục công khai.
 
 Chế độ trên thiết bị có thể tiếp tục lưu sau khi đã tải xong trang. Mở lại hoặc tải lại trang vẫn cần kết nối.
 
