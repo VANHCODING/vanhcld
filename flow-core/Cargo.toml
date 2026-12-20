@@ -1,0 +1,15 @@
+[package]
+name = "vanh-flow-core"
+version = "1.2.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+strip = "symbols"
+opt-level = "z"
+lto = true
+panic = "abort"
+codegen-units = 1

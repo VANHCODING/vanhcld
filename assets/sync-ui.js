@@ -63,7 +63,7 @@ const VanhSyncUI = (() => {
     let lastSuccess = null;
     const active = () => localStorage.getItem(key) === '1';
     const lock = fn => navigator.locks ? navigator.locks.request('vanh-flow-sync', fn) : fn();
-    const foreground = () => !document.hidden || client.pollInTray;
+    const foreground = () => !document.hidden;
 
     function status(mode, text, detail = '') {
       state.textContent = text;

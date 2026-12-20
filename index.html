@@ -2,7 +2,7 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" >
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://*.workers.dev/v1/sync http://127.0.0.1:8787/v1/sync; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" >
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://*.workers.dev/v1/sync http://127.0.0.1:8787/v1/sync; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'" >
     <meta name="referrer" content="no-referrer" >
     <meta name="viewport" content="width=device-width, initial-scale=1" >
     <meta name="theme-color" content="#f5f8f8" >
@@ -17,13 +17,14 @@
     <link rel="stylesheet" href="./assets/components.css?v=1.1.0" >
     <link rel="stylesheet" href="./assets/responsive.css" >
     <link rel="stylesheet" href="./assets/sync.css" >
-    <script src="./assets/core.js?v=1.1.0" defer></script>
+    <script src="./assets/flow-wasm.js?v=1.2.0" defer></script>
+    <script src="./assets/core.js?v=1.2.0" defer></script>
     <script src="./assets/lunar-data.js" defer></script>
     <script src="./assets/lunar.js" defer></script>
     <script src="./assets/charts.js" defer></script>
     <script src="./assets/backup.js" defer></script>
     <script src="./assets/sync.js" defer></script>
-    <script src="./assets/sync-ui.js" defer></script>
+    <script src="./assets/sync-ui.js?v=1.2.0" defer></script>
     <script src="./assets/app.js?v=1.1.0" defer></script>
   </head>
   <body>
@@ -470,7 +471,7 @@
       </div>
       <p class="form-error" id="syncError" role="alert" hidden></p>
       <form id="syncConnect" autocomplete="off">
-        <p class="modal-description">Dùng cùng một mã trên web, máy tính và điện thoại. Khi kết nối, ứng dụng sẽ gộp lịch, mốc nhắc, thu chi, ngân sách và khoản định kỳ.</p>
+        <p class="modal-description">Dùng cùng một mã trên web và ứng dụng Android. Khi kết nối, ứng dụng sẽ gộp lịch, mốc nhắc, thu chi, ngân sách và khoản định kỳ.</p>
         <label for="syncCode">Mã ghép nối</label>
         <input id="syncCode" type="password" required autocomplete="off" autocapitalize="off"
           placeholder="VF1|…" maxlength="256" aria-describedby="syncNote" >
@@ -595,7 +596,7 @@
                 <option value="60">Trước 1 giờ</option>
                 <option value="1440">Trước 1 ngày</option>
               </select>
-              <p id="webReminderHint" class="sync-note">Ứng dụng Windows và Android sẽ nhắc sau khi nhận lịch. Sự kiện cả ngày lấy mốc 08:00.</p>
+              <p id="webReminderHint" class="sync-note">Ứng dụng Android sẽ nhắc sau khi nhận lịch. Sự kiện cả ngày lấy mốc 08:00.</p>
             </div>
             <label for="eventNotes">Ghi chú</label
             ><textarea

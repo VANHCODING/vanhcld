@@ -8,6 +8,7 @@ const files = [
   'assets/charts.js',
   'assets/components.css',
   'assets/core.js',
+  'assets/flow-wasm.js',
   'assets/favicon.svg',
   'assets/fonts/OFL.txt',
   'assets/fonts/plus-jakarta-sans.woff2',

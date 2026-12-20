@@ -2,9 +2,13 @@
 
 Vanh Flow là tên mới của Nhịp. Khóa localStorage `nhip.personal.v1` và định dạng JSON `app: "nhip"` được giữ nguyên để tiếp tục dùng dữ liệu và bản sao lưu cũ trên cùng địa chỉ web.
 
-Ứng dụng HTML/CSS/JavaScript thuần, giao diện tiếng Việt và không cần build. Dữ liệu lưu trên thiết bị và có thể sao lưu thành tệp JSON.
+Vanh Flow 1.2.0 dùng HTML, CSS và JavaScript cho giao diện. Phần xử lý ngày, kỳ thu chi, số dư quỹ và mốc nhắc nằm trong [thư viện Rust](flow-core/src). Trang dùng WebAssembly đã đóng gói sẵn nên có thể chạy trực tiếp trên GitHub Pages.
 
-## Đồng bộ giữa web, Windows và Android
+### Cập nhật phần Rust
+
+Cài Rust và thêm đích biên dịch bằng `rustup target add wasm32-unknown-unknown`. Chạy `cargo test --manifest-path flow-core/Cargo.toml`, `npm run build:core` rồi `npm test`. Lệnh build nhúng WebAssembly vào `assets/flow-wasm.js` để trình duyệt tải như tệp tĩnh và ứng dụng dùng được khi ngoại tuyến. Chỉ sửa mã nguồn Rust rồi tạo lại tệp này. Nếu có dự án Android bên cạnh, lệnh build cũng chép mô-đun và `assets/core.js` vào giao diện Android.
+
+## Đồng bộ giữa web và Android
 
 1. Mở bản web ở địa chỉ quen dùng. Sao lưu dữ liệu trên từng thiết bị trước lần ghép nối đầu tiên.
 2. Chọn biểu tượng đám mây **Đồng bộ**, dán mã ghép nối riêng rồi chọn **Kết nối và gộp dữ liệu**. Sau khi hiện **Đã đồng bộ**, lặp lại trên các thiết bị còn lại với cùng mã. Giữ kín mã vì ai có mã đều đọc và thay đổi được dữ liệu.
@@ -42,7 +46,7 @@ Dùng máy chủ xem thử hoặc GitHub Pages để trình duyệt cấp vùng 
 
 Chế độ trên thiết bị chạy ngay với tệp tĩnh. Tất cả đường dẫn tài nguyên là tương đối, hoạt động cả ở trang gốc và đường dẫn `username.github.io/repository/`. Lịch và Tổng quan thu chi chuyển ngay trong cùng trang và giữ nguyên URL. Liên kết cũ có `#calendar`/`#dashboard` vẫn mở đúng mục.
 
-Chỉ chọn một trong hai cách xuất bản. Repository này **chưa được đẩy lên GitHub hoặc xuất bản tự động từ máy của bạn**.
+Bản hiện tại dùng [GitHub Pages](https://vanhcoding.github.io/vanhcld/).
 
 ## Tính năng
 
@@ -78,7 +82,7 @@ Các thao tác thêm/sửa được xác nhận bằng nút **Thêm sự kiện 
 
 Xóa dữ liệu trang web có thể làm mất bản lưu trên thiết bị. Tệp JSON thường và bản đang dùng trong localStorage lưu dưới dạng văn bản. Phần mềm độc hại, tiện ích có quyền trên trang, người truy cập được hồ sơ trình duyệt hoặc mã chạy cùng origin (giao thức, hostname và cổng) vẫn có thể đọc bản đang dùng. Dùng origin riêng cho Vanh Flow nếu các web cùng miền có mã từ nguồn khác.
 
-Trang tự phục vụ script, CSS và font. Content Security Policy chặn script nội tuyến và giới hạn kết nối của mã web ở đường dẫn đồng bộ trên Workers và máy chủ thử nghiệm cục bộ. Khi chưa ghép nối, ứng dụng không tự gửi dữ liệu. Dùng HTTPS và để các tệp sao lưu, mã ghép nối bên ngoài thư mục công khai.
+Trang tự phục vụ script, CSS và font. Content Security Policy chặn script nội tuyến, cho phép biên dịch WebAssembly và giới hạn kết nối của mã web ở đường dẫn đồng bộ trên Workers và máy chủ thử nghiệm cục bộ. Khi chưa ghép nối, ứng dụng không tự gửi dữ liệu. Dùng HTTPS và để các tệp sao lưu, mã ghép nối bên ngoài thư mục công khai.
 
 Chế độ trên thiết bị có thể tiếp tục lưu sau khi đã tải xong trang. Mở lại hoặc tải lại trang vẫn cần kết nối.
 

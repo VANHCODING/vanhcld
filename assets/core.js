@@ -3,9 +3,18 @@ const NhipCore = (() => {
   'use strict';
   const MIN_YEAR = 2020;
   const MAX_YEAR = 2050;
-  const MAX_AMOUNT = 999999999999;
+  const rust = typeof module !== 'undefined' && module.exports ? require('./flow-wasm.js') : VanhWasm;
+  const MAX_AMOUNT = rust.max_amount();
   const STORAGE_KEY = 'nhip.personal.v1';
-  const REMINDER_MINUTES = [0, 5, 10, 15, 30, 60, 1440];
+  const REMINDER_MINUTES = [];
+  for (let i = 0; rust.lead(i) >= 0; i++) REMINDER_MINUTES.push(rust.lead(i));
+  function reminderTime(record) {
+    const { year, month, day } = parseDate(record.date);
+    const [hour, minute] = (record.time || '08:00').split(':').map(Number);
+    const offset = rust.alarm_minute(hour, minute, record.reminderMinutes);
+    if (offset === -2147483648) throw new Error('Mốc nhắc không hợp lệ.');
+    return new Date(year, month - 1, day, 0, offset);
+  }
   const currencyFormatter = new Intl.NumberFormat('vi-VN');
   const COLORS = ['olive', 'blue', 'rose', 'amber'];
   const CATEGORIES = [
@@ -46,23 +55,18 @@ const NhipCore = (() => {
   function parseDate(value) {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
     const [year, month, day] = value.split('-').map(Number);
-    const date = new Date(Date.UTC(year, month - 1, day));
-    return date.getUTCFullYear() === year &&
-      date.getUTCMonth() === month - 1 &&
-      date.getUTCDate() === day
-      ? { year, month, day, epoch: Math.floor(date.getTime() / 86400000) }
-      : null;
+    const epoch = rust.epoch_day(year, month, day);
+    return epoch === -2147483648 ? null : { year, month, day, epoch };
   }
   const supportedDate = (value) => {
     const date = parseDate(value);
     return !!date && date.year >= MIN_YEAR && date.year <= MAX_YEAR;
   };
   const fromEpoch = (epoch) => new Date(epoch * 86400000).toISOString().slice(0, 10);
-  const daysInMonth = (year, month) => new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const daysInMonth = (year, month) => rust.days_in_month(year, month + 1);
   function monthGrid(year, month) {
-    const first = Math.floor(Date.UTC(year, month, 1) / 86400000);
-    const offset = (new Date(first * 86400000).getUTCDay() + 6) % 7;
-    return Array.from({ length: 42 }, (_, index) => fromEpoch(first - offset + index));
+    const start = rust.grid_monday(year, month + 1);
+    return Array.from({ length: 42 }, (_, index) => fromEpoch(start + index));
   }
   function moveMonth(year, month, delta) {
     const date = new Date(Date.UTC(year, month + delta, 1));
@@ -247,13 +251,19 @@ const NhipCore = (() => {
       recurring: replace ? imported.recurring : merge(current.recurring ?? [], imported.recurring),
     });
   }
-  function totals(transactions) {
-    let income = 0;
-    let expense = 0;
-    for (const transaction of transactions) {
-      if (transaction.type === 'income') income += transaction.amount;
-      else if (transaction.type === 'expense') expense += transaction.amount;
+  const kinds = { income: 1, expense: 2, transfer: 3 };
+  const funds = new Map(FUNDS.map(({ id }, i) => [id, i]));
+  function summarize(transactions, period = 0) {
+    rust.reset(period);
+    for (const entry of transactions) {
+      const date = period ? Number(entry.date.slice(0, 4)) * 100 + Number(entry.date.slice(5, 7)) : 0;
+      if (!rust.post(date, kinds[entry.type], funds.get(fundId(entry)), funds.get(entry.toFund), entry.amount))
+        throw new Error('Giao dịch không hợp lệ.');
     }
+  }
+  function totals(transactions) {
+    summarize(transactions);
+    const income = rust.income(), expense = rust.expense();
     return {
       income,
       expense,
@@ -276,21 +286,9 @@ const NhipCore = (() => {
     return transactions.filter((transaction) => transaction.date.startsWith(`${prefix}-`));
   }
   function fundBalances(transactions, year, month = null) {
-    const period = month === null ? String(year) : `${year}-${pad(month + 1)}`;
-    const balances = new Map(FUNDS.map(({ id }) => [id, { available: 0, spent: 0 }]));
-    for (const transaction of transactions) {
-      const transactionPeriod = transaction.date.slice(0, period.length);
-      if (transactionPeriod > period) continue;
-      const balance = balances.get(fundId(transaction));
-      if (transaction.type === 'income') balance.available += transaction.amount;
-      else if (transaction.type === 'transfer') {
-        balance.available -= transaction.amount;
-        balances.get(transaction.toFund).available += transaction.amount;
-      } else if (transactionPeriod === period) balance.spent += transaction.amount;
-      else balance.available -= transaction.amount;
-    }
-    return FUNDS.map((fund) => {
-      const { available, spent } = balances.get(fund.id);
+    summarize(transactions, year * 100 + (month === null ? 0 : month + 1));
+    return FUNDS.map((fund, index) => {
+      const available = rust.available(index), spent = rust.spent(index);
       return { ...fund, available, spent, amount: available - spent };
     });
   }
@@ -304,14 +302,12 @@ const NhipCore = (() => {
   }
   function recurringForMonth(rules, year, month, postedIds) {
     const prefix = `${year}-${pad(month + 1)}`;
-    const lastDay = daysInMonth(year, month);
     return rules.flatMap((rule) => {
       const id = `rec_${year}${pad(month + 1)}_${rule.id}`;
       const start = parseDate(rule.date);
-      const monthsSince = (year - start.year) * 12 + month + 1 - start.month;
-      if (monthsSince < 0 || monthsSince % (rule.interval ?? 1) !== 0 || postedIds.has(id)) return [];
+      const day = rust.recurring_day(start.year, start.month, start.day, rule.interval ?? 1, year, month + 1);
+      if (!day || postedIds.has(id)) return [];
       const { type, category, fund, amount, note } = rule;
-      const day = Math.min(start.day, lastDay);
       return [{ id, date: `${prefix}-${pad(day)}`, type, category, fund, amount, note }];
     });
   }
@@ -378,6 +374,7 @@ const NhipCore = (() => {
     MAX_AMOUNT,
     STORAGE_KEY,
     REMINDER_MINUTES,
+    reminderTime,
     COLORS,
     CATEGORIES,
     FUNDS,
